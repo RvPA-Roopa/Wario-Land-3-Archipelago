@@ -45,11 +45,17 @@ COIN_KEYRING_TARGETS_OFFSET      = 0x0585C4   # CoinKeyringTargets   (200 bytes;
 LEVEL_COLOUR_COIN_BLOCK_ITEMS_OFFSET        = 0x02B904  # LevelColourCoinBlockItems       (200 bytes; same encoding as LevelCoinItems, separate 200-entry space for coin blocksanity)
 COLOUR_COIN_BLOCK_PAL_OVERRIDE_OFFSET       = 0x02B9CC  # ColourCoinBlockPaletteOverrides (200 bytes; OBPAL per block, $FF=default; not consumed by ROM yet — portrait system not wired)
 TRAP_COLOUR_COIN_BLOCK_TABLE_OFFSET         = 0x02BA94  # TrapColourCoinBlockTable        (200 bytes; 0=no trap, 1-5=TRAP_* — offline trap dispatch from coin blocks)
-COLOUR_COIN_BLOCK_KEYRING_TARGETS_OFFSET    = 0x02BB5C  # ColourCoinBlockKeyringTargets   (200 bytes; reserved; not read by ROM yet, see GrantColourCoinBlockItem)
+COLOUR_COIN_BLOCK_KEYRING_TARGETS_OFFSET    = 0x02BB5C  # ColourCoinBlockKeyringTargets   (200 bytes; $FF=not keyring, 1-25=target owlevel; read by GrantColourCoinBlockItem)
 LEVEL_BOSS_ITEMS_OFFSET          = 0x05868C   # LevelBossItems       (10 bytes;  bank $16 — same encoding as LevelCoinItems)
 SIGN_ITEMS_OFFSET                = 0x05874B   # SignItems            (136 bytes; bank $16 — door signpost item per door index, LevelCoinItems encoding)
 SIGN_MESSAGES_OFFSET             = 0x13C800   # SignMessages         (136 * 96 bytes; SignFont glyphs per door signpost)
 TRAP_SIGN_TABLE_OFFSET           = 0x0587D3   # TrapSignTable        (136 bytes; bank $16 — 0, TRAP_* or DOOR_KEY_CODE_BASE + door index)
+SIGN_KEYRING_TARGETS_OFFSET      = 0x05901E   # SignKeyringTargets   (136 bytes; bank $16 pinned — per door index, a signpost keyring's owlevel 1-25, $FF=none)
+# What a shop slot hands over when bought with no client attached
+# (GrantShopItem, door_key_page.asm; pinned at bank $16 $5000).
+SHOP_GRANT_ITEMS_OFFSET          = 0x059000   # ShopGrantItems       (10 bytes; LevelCoinItems encoding, $FF=nothing)
+SHOP_KEYRING_TARGETS_OFFSET      = 0x05900A   # ShopKeyringTargets   (10 bytes; $FF=not keyring, 1-25=target owlevel)
+TRAP_SHOP_TABLE_OFFSET           = 0x059014   # TrapShopTable        (10 bytes; 0, TRAP_* or DOOR_KEY_CODE_BASE + door index)
 TRAP_BOSS_TABLE_OFFSET           = 0x058696   # TrapBossTable        (10 bytes;  bank $16 — 0=no trap, 1-5=TRAP_*)
 BOSS_KEYRING_TARGETS_OFFSET      = 0x0586A0   # BossKeyringTargets   (10 bytes;  bank $16 — $FF=not keyring, 1-25=target owlevel)
 TREASURE_DUMMY_TILE_OFFSET       = 0x099940   # TreasureGfx[$65] — 64 bytes (4 tiles, 2bpp)
@@ -404,6 +410,8 @@ VICTORY_CONDITION_OPT_OFFSET     = 0x081071   # VictoryConditionOpt byte in Bank
 TOTAL_AP_CHECKS_OFFSET           = 0x08107C   # TotalAPChecks 2-byte BCD in Bank 20 (denominator on treasure-map "NNN/MMM")
 RICHTERTOFFEN_SHAKE_OFFSET       = 0x041106   # CountRichtertoffenFunc.LandShake: `jp DoGroundShake` in Bank $10 (made a `ret` with the enemizer)
 AP_OVERWORLD_MSGS_OFFSET         = 0x05BFEF   # APOverworldMsgs: 1 = the ROM shows overworld messages itself (read by the client)
+HUD_CHECK_LISTS_OFFSET           = 0x058900   # HudCheckLists in Bank $16 (pinned): the HUD strip's check flags per level (_hud_check_lists)
+HUD_CHECK_LISTS_SIZE             = 0x580      # (treasure_constants.asm)
 AP_AUTH_TOKEN_OFFSET             = 0x05BFF0   # APAuthToken: the last 16 bytes of Bank $16 (pinned); the client logs in with them (client.py set_auth)
 AP_CHECK_COUNT_MASK_OFFSET       = 0x004D4C   # RecomputeAPChecksCollected.mask in Bank 1 (AP_CHECKS_* bits: the kinds of check counted)
 START_WITH_AXE_OFFSET            = 0x080F86   # StartWithAxeOpt byte in Bank 20
@@ -895,6 +903,57 @@ def _recolor_palette(data: bytes, rand, fixed_hue_rotate: float = None,
     return bytes(out)
 
 
+def _hud_check_lists(location_ids) -> bytes:
+    """HudCheckLists (door_key_page.asm), for the HUD strip's "got/total"
+    of the level Wario is in: 25 words, each level's list as an offset from
+    the table's start, then the lists - a word per check of that level that
+    this seed has ($ffff ends a list): where its "collected" flag is, as
+    (address - $d000) * 8 + bit, in WRAM bank 1. The flags are the ones the
+    client watches to send the checks (client.py: same addresses, same
+    bits). Shop slots belong to no level and are left out."""
+    from . import client as c
+    from .locations import (BASE_LOC_ID, KEY_BASE_LOC_ID, COIN_BASE_LOC_ID, COIN_BLOCK_BASE_LOC_ID,
+                            BOSS_DEFEAT_LOCATION_TABLE, DOOR_SIGN_LOCATION_TABLE, LEVEL_LIST)
+    level_of_name = {name: owlevel - 1 for owlevel, name, _region in LEVEL_LIST}
+    bosses = {d.ap_id: (d.owlevel - 1, d.boss_index) for d in BOSS_DEFEAT_LOCATION_TABLE.values()}
+    signs = {d.ap_id: (level_of_name[d.level_name], d.door_index) for d in DOOR_SIGN_LOCATION_TABLE.values()}
+
+    def flag(wram_offset: int, bit: int) -> int:
+        """A bank-1 address as the client has it ($1000 + address - $d000) and a bit."""
+        return (wram_offset - 0x1000 + bit // 8) * 8 + bit % 8
+
+    levels = [[] for _ in range(25)]
+    for loc_id in sorted(location_ids):
+        if BASE_LOC_ID <= loc_id < BASE_LOC_ID + 100:                    # chests: a bit each, in level order
+            i = loc_id - BASE_LOC_ID
+            levels[i // 4].append(flag(c.ADDR_OPENED_CHESTS_WRAM, i))
+        elif KEY_BASE_LOC_ID <= loc_id < KEY_BASE_LOC_ID + 100:          # keys: a byte per level
+            i = loc_id - KEY_BASE_LOC_ID
+            levels[i // 4].append(flag(c.ADDR_LEVEL_KEYS_WRAM + i // 4, i % 4))
+        elif COIN_BASE_LOC_ID <= loc_id < COIN_BASE_LOC_ID + 200:        # musical coins: a byte per level
+            i = loc_id - COIN_BASE_LOC_ID
+            levels[i // 8].append(flag(c.ADDR_COIN_FLAGS_WRAM + i // 8, i % 8))
+        elif COIN_BLOCK_BASE_LOC_ID <= loc_id < COIN_BLOCK_BASE_LOC_ID + 200:   # coin blocks: the same
+            i = loc_id - COIN_BLOCK_BASE_LOC_ID
+            levels[i // 8].append(flag(c.ADDR_COLOUR_COIN_BLOCK_FLAGS_WRAM + i // 8, i % 8))
+        elif loc_id in bosses:
+            level, boss = bosses[loc_id]
+            levels[level].append(flag(c.ADDR_BOSS_DEFEATED_FLAGS_WRAM, boss))
+        elif loc_id in signs:
+            level, door = signs[loc_id]
+            levels[level].append(flag(c.ADDR_DOOR_SIGN_FLAGS_WRAM, door))
+    head, body = bytearray(), bytearray()
+    for flags in levels:
+        head += (2 * 25 + len(body)).to_bytes(2, "little")
+        for value in flags:
+            assert value < 0x4000, value
+            body += value.to_bytes(2, "little")
+        body += b"\xff\xff"
+    table = bytes(head + body)
+    assert len(table) <= HUD_CHECK_LISTS_SIZE, len(table)
+    return table
+
+
 def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
     """Write the randomized chest table, key pool, and options into the patch.
 
@@ -1023,6 +1082,28 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
             if item.name in KEYRING_ITEM_TABLE:
                 coin_keyring_targets[loc_data.loc_index] = KEYRING_ITEM_TABLE[item.name].owlevel
     patch.write_token(APTokenTypes.WRITE, COIN_KEYRING_TARGETS_OFFSET, bytes(coin_keyring_targets))
+
+    # The same for coin blocks and door signposts, so a keyring found there
+    # is granted by the ROM too (GrantColourCoinBlockItem / GrantSignItem).
+    coin_block_keyring_targets = bytearray([0xFF] * 200)
+    if world.options.coin_blocksanity:
+        from .locations import COIN_BLOCK_LOCATION_TABLE as _CBLT
+        for loc_name, loc_data in _CBLT.items():
+            item = world.multiworld.get_location(loc_name, world.player).item
+            if item is not None and item.player == world.player and item.name in KEYRING_ITEM_TABLE:
+                coin_block_keyring_targets[loc_data.loc_index] = KEYRING_ITEM_TABLE[item.name].owlevel
+    patch.write_token(APTokenTypes.WRITE, COLOUR_COIN_BLOCK_KEYRING_TARGETS_OFFSET,
+                      bytes(coin_block_keyring_targets))
+
+    from .items import MAX_LOCKED_DOORS as _MAX_DOORS
+    sign_keyring_targets = bytearray([0xFF] * _MAX_DOORS)
+    if world.options.locked_doors:
+        from .locations import DOOR_SIGN_LOCATION_TABLE as _DSLT
+        for loc_name, loc_data in _DSLT.items():
+            item = world.multiworld.get_location(loc_name, world.player).item
+            if item is not None and item.player == world.player and item.name in KEYRING_ITEM_TABLE:
+                sign_keyring_targets[loc_data.door_index] = KEYRING_ITEM_TABLE[item.name].owlevel
+    patch.write_token(APTokenTypes.WRITE, SIGN_KEYRING_TARGETS_OFFSET, bytes(sign_keyring_targets))
 
     # --- initial inventory bits ---
     # Precollected items (start_with_axe, random_level_starts, etc.) are usually
@@ -1160,6 +1241,9 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
         total_checks += len(DOOR_SIGN_LOCATION_TABLE)   # a signpost per locked door that has one
         count_mask |= 0b100000
     patch.write_token(APTokenTypes.WRITE, AP_CHECK_COUNT_MASK_OFFSET, bytes([count_mask]))
+    # The HUD strip: the checks of each level, for its "got/total".
+    patch.write_token(APTokenTypes.WRITE, HUD_CHECK_LISTS_OFFSET, _hud_check_lists(
+        loc.address for loc in world.multiworld.get_locations(world.player) if loc.address is not None))
     # Enemizer: Count Richtertoffen's landing no longer shakes the ground.
     # The shake stuns Wario and drops him off ladders, and the enemizer can
     # put him in a room where a ladder is the only way on. `jp DoGroundShake`
@@ -1545,6 +1629,36 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
                       bytes(shop_long_names))
     patch.write_token(APTokenTypes.WRITE, SHOP_SLOT_KEY_COLORS_OFFSET,
                       bytes(shop_slot_key_colors))
+
+    # What each slot hands over when it is bought with no client attached
+    # (GrantShopItem). Not the same as shop_slot_items above, which is the
+    # slot's picture: a trap shows a disguise, a door key a gem, a level
+    # key the key portrait. Foreign items stay $FF (the client delivers).
+    shop_grant_items = bytearray([0xFF] * NUM_SHOP_SLOTS)
+    shop_keyring_targets = bytearray([0xFF] * NUM_SHOP_SLOTS)
+    trap_shop_table = bytearray(NUM_SHOP_SLOTS)
+    if shopsanity_on:
+        from .items import SIDE_TABLE_CODES
+        for loc_name, loc_data in SHOP_LOCATION_TABLE.items():
+            try:
+                location = world.multiworld.get_location(loc_name, world.player)
+            except KeyError:
+                continue
+            item = location.item
+            if item is None or item.player != world.player:
+                continue
+            slot = loc_data.slot_index
+            side_code = SIDE_TABLE_CODES.get(item.code, 0)
+            if side_code:                              # a trap or a door key
+                trap_shop_table[slot] = side_code
+            elif item.name in KEYRING_ITEM_TABLE:
+                shop_grant_items[slot] = KEYRING_TREASURE_ID
+                shop_keyring_targets[slot] = KEYRING_ITEM_TABLE[item.name].owlevel
+            else:
+                shop_grant_items[slot] = world._side_item_display(item)[0]
+    patch.write_token(APTokenTypes.WRITE, SHOP_GRANT_ITEMS_OFFSET, bytes(shop_grant_items))
+    patch.write_token(APTokenTypes.WRITE, SHOP_KEYRING_TARGETS_OFFSET, bytes(shop_keyring_targets))
+    patch.write_token(APTokenTypes.WRITE, TRAP_SHOP_TABLE_OFFSET, bytes(trap_shop_table))
 
     # Rudy (Hidden Figure) hit points — patch the immediate byte in
     # HiddenFigureFunc's initializer so a player-chosen 1-10 controls

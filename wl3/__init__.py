@@ -881,10 +881,9 @@ class WL3World(World):
             else:
                 chest_table[loc_data.loc_index] = item_data.tier_ids[0]
 
-        # Progressive ability chests always use tier 1 ID in ROM.
-        # Tier 2 is granted exclusively by the AP client when the 2nd progressive
-        # item is received — enforcing strict tier 1 → tier 2 progression regardless
-        # of which physical chest the player opens first.
+        # Progressive ability chests always use tier 1 ID in ROM. The ROM
+        # upgrades to tier 2 by itself on the second pickup
+        # (GrantTreasureByID, treasure_clear.asm), whichever chest is first.
         for prog_name, loc_indices in progressive_placements.items():
             tier_ids = PROGRESSIVE_ITEMS[prog_name].tier_ids
             for loc_idx in loc_indices:
@@ -1179,9 +1178,8 @@ class WL3World(World):
             return (0x80 | ((key_data.owlevel - 1) * 4 + key_data.color_index),
                     KEY_COLOR_PALS[key_data.color_index])
         if item.name in KEYRING_ITEM_TABLE:
-            # Keyring → 4-keys icon. No offline local grant yet at these
-            # slots (GrantCoinLikeItem gets no keyring target) — the AP
-            # client still delivers it once online.
+            # Keyring → 4-keys icon. Which level's keys it gives is in the
+            # slot kind's own keyring-targets table (rom.py).
             return 0x66, OBPAL_TREASURE_YELLOW
         if item.name in TRANSFORM_UNLOCK_ITEMS:
             return FORM_DISPLAY_TREASURE[item.name], 0xFF
