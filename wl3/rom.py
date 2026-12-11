@@ -410,6 +410,8 @@ VICTORY_CONDITION_OPT_OFFSET     = 0x081071   # VictoryConditionOpt byte in Bank
 TOTAL_AP_CHECKS_OFFSET           = 0x08107C   # TotalAPChecks 2-byte BCD in Bank 20 (denominator on treasure-map "NNN/MMM")
 RICHTERTOFFEN_SHAKE_OFFSET       = 0x041106   # CountRichtertoffenFunc.LandShake: `jp DoGroundShake` in Bank $10 (made a `ret` with the enemizer)
 AP_OVERWORLD_MSGS_OFFSET         = 0x05BFEF   # APOverworldMsgs: 1 = the ROM shows overworld messages itself (read by the client)
+HUD_CHECK_LISTS_OFFSET           = 0x058900   # HudCheckLists in Bank $16 (pinned): the HUD strip's check flags per level (_hud_check_lists)
+HUD_CHECK_LISTS_SIZE             = 0x580      # (treasure_constants.asm)
 AP_AUTH_TOKEN_OFFSET             = 0x05BFF0   # APAuthToken: the last 16 bytes of Bank $16 (pinned); the client logs in with them (client.py set_auth)
 AP_CHECK_COUNT_MASK_OFFSET       = 0x004D4C   # RecomputeAPChecksCollected.mask in Bank 1 (AP_CHECKS_* bits: the kinds of check counted)
 START_WITH_AXE_OFFSET            = 0x080F86   # StartWithAxeOpt byte in Bank 20
@@ -901,6 +903,57 @@ def _recolor_palette(data: bytes, rand, fixed_hue_rotate: float = None,
     return bytes(out)
 
 
+def _hud_check_lists(location_ids) -> bytes:
+    """HudCheckLists (door_key_page.asm), for the HUD strip's "got/total"
+    of the level Wario is in: 25 words, each level's list as an offset from
+    the table's start, then the lists - a word per check of that level that
+    this seed has ($ffff ends a list): where its "collected" flag is, as
+    (address - $d000) * 8 + bit, in WRAM bank 1. The flags are the ones the
+    client watches to send the checks (client.py: same addresses, same
+    bits). Shop slots belong to no level and are left out."""
+    from . import client as c
+    from .locations import (BASE_LOC_ID, KEY_BASE_LOC_ID, COIN_BASE_LOC_ID, COIN_BLOCK_BASE_LOC_ID,
+                            BOSS_DEFEAT_LOCATION_TABLE, DOOR_SIGN_LOCATION_TABLE, LEVEL_LIST)
+    level_of_name = {name: owlevel - 1 for owlevel, name, _region in LEVEL_LIST}
+    bosses = {d.ap_id: (d.owlevel - 1, d.boss_index) for d in BOSS_DEFEAT_LOCATION_TABLE.values()}
+    signs = {d.ap_id: (level_of_name[d.level_name], d.door_index) for d in DOOR_SIGN_LOCATION_TABLE.values()}
+
+    def flag(wram_offset: int, bit: int) -> int:
+        """A bank-1 address as the client has it ($1000 + address - $d000) and a bit."""
+        return (wram_offset - 0x1000 + bit // 8) * 8 + bit % 8
+
+    levels = [[] for _ in range(25)]
+    for loc_id in sorted(location_ids):
+        if BASE_LOC_ID <= loc_id < BASE_LOC_ID + 100:                    # chests: a bit each, in level order
+            i = loc_id - BASE_LOC_ID
+            levels[i // 4].append(flag(c.ADDR_OPENED_CHESTS_WRAM, i))
+        elif KEY_BASE_LOC_ID <= loc_id < KEY_BASE_LOC_ID + 100:          # keys: a byte per level
+            i = loc_id - KEY_BASE_LOC_ID
+            levels[i // 4].append(flag(c.ADDR_LEVEL_KEYS_WRAM + i // 4, i % 4))
+        elif COIN_BASE_LOC_ID <= loc_id < COIN_BASE_LOC_ID + 200:        # musical coins: a byte per level
+            i = loc_id - COIN_BASE_LOC_ID
+            levels[i // 8].append(flag(c.ADDR_COIN_FLAGS_WRAM + i // 8, i % 8))
+        elif COIN_BLOCK_BASE_LOC_ID <= loc_id < COIN_BLOCK_BASE_LOC_ID + 200:   # coin blocks: the same
+            i = loc_id - COIN_BLOCK_BASE_LOC_ID
+            levels[i // 8].append(flag(c.ADDR_COLOUR_COIN_BLOCK_FLAGS_WRAM + i // 8, i % 8))
+        elif loc_id in bosses:
+            level, boss = bosses[loc_id]
+            levels[level].append(flag(c.ADDR_BOSS_DEFEATED_FLAGS_WRAM, boss))
+        elif loc_id in signs:
+            level, door = signs[loc_id]
+            levels[level].append(flag(c.ADDR_DOOR_SIGN_FLAGS_WRAM, door))
+    head, body = bytearray(), bytearray()
+    for flags in levels:
+        head += (2 * 25 + len(body)).to_bytes(2, "little")
+        for value in flags:
+            assert value < 0x4000, value
+            body += value.to_bytes(2, "little")
+        body += b"\xff\xff"
+    table = bytes(head + body)
+    assert len(table) <= HUD_CHECK_LISTS_SIZE, len(table)
+    return table
+
+
 def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
     """Write the randomized chest table, key pool, and options into the patch.
 
@@ -1188,6 +1241,9 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
         total_checks += len(DOOR_SIGN_LOCATION_TABLE)   # a signpost per locked door that has one
         count_mask |= 0b100000
     patch.write_token(APTokenTypes.WRITE, AP_CHECK_COUNT_MASK_OFFSET, bytes([count_mask]))
+    # The HUD strip: the checks of each level, for its "got/total".
+    patch.write_token(APTokenTypes.WRITE, HUD_CHECK_LISTS_OFFSET, _hud_check_lists(
+        loc.address for loc in world.multiworld.get_locations(world.player) if loc.address is not None))
     # Enemizer: Count Richtertoffen's landing no longer shakes the ground.
     # The shake stuns Wario and drops him off ladders, and the enemizer can
     # put him in a room where a ladder is the only way on. `jp DoGroundShake`
