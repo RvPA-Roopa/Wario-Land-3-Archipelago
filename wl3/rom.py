@@ -24,8 +24,8 @@ from worlds.Files import APProcedurePatch, APPatchExtension, APTokenMixin, APTok
 if TYPE_CHECKING:
     from . import WL3World
 
-CROSS_LEVEL_DOOR_TABLE_OFFSET = 0x04DAD2   # CrossLevelDoorTable (bank $13, 2100 bytes reserved; 7-byte entries + $FF terminator)
-SIDE_TRANSITION_TABLE_OFFSET  = 0x04E306   # SideTransitionTable (bank $13, 1400 bytes reserved; 7-byte entries + $FF terminator — L/R scroll shuffle)
+CROSS_LEVEL_DOOR_TABLE_OFFSET = 0x06A300   # CrossLevelDoorTable (bank $1a, pinned at $6300; 2100 bytes reserved; 7-byte entries + $FF terminator)
+SIDE_TRANSITION_TABLE_OFFSET  = 0x06AB34   # SideTransitionTable (bank $1a, after it; 1400 bytes reserved; 7-byte entries + $FF terminator — L/R scroll shuffle)
 CHEST_TABLE_OFFSET = 0x001B16   # LevelTreasureIDs_WithoutTemple (100 bytes)
 KEYSANITY_MODE_OFFSET = 0x001B7A   # KeysanityMode (1 byte: 0=vanilla, 1=simple, 2=full)
 KEY_TABLE_OFFSET = 0x001B7B   # LevelKeyPool (100 bytes; ITEM_KEY_BASE + index = vanilla)
@@ -44,7 +44,20 @@ LEVEL_COIN_ITEMS_OFFSET          = 0x05836C   # LevelCoinItems       (200 bytes;
 COIN_PAL_OVERRIDE_OFFSET         = 0x058434   # CoinPaletteOverrides (200 bytes; bank $16 — OBPAL per coin, $FF=default)
 TRAP_COIN_TABLE_OFFSET           = 0x0584FC   # TrapCoinTable        (200 bytes; bank $16 — 0=no trap, 1-5=TRAP_* — offline trap dispatch from coins)
 COIN_KEYRING_TARGETS_OFFSET      = 0x0585C4   # CoinKeyringTargets   (200 bytes; bank $16 — $FF=not keyring, 1-25=target owlevel)
+LEVEL_COLOUR_COIN_BLOCK_ITEMS_OFFSET        = 0x02B904  # LevelColourCoinBlockItems       (200 bytes; same encoding as LevelCoinItems, separate 200-entry space for coin blocksanity)
+COLOUR_COIN_BLOCK_PAL_OVERRIDE_OFFSET       = 0x02B9CC  # ColourCoinBlockPaletteOverrides (200 bytes; OBPAL per block, $FF=default; not consumed by ROM yet — portrait system not wired)
+TRAP_COLOUR_COIN_BLOCK_TABLE_OFFSET         = 0x02BA94  # TrapColourCoinBlockTable        (200 bytes; 0=no trap, 1-5=TRAP_* — offline trap dispatch from coin blocks)
+COLOUR_COIN_BLOCK_KEYRING_TARGETS_OFFSET    = 0x02BB5C  # ColourCoinBlockKeyringTargets   (200 bytes; $FF=not keyring, 1-25=target owlevel; read by GrantColourCoinBlockItem)
 LEVEL_BOSS_ITEMS_OFFSET          = 0x05868C   # LevelBossItems       (10 bytes;  bank $16 — same encoding as LevelCoinItems)
+SIGN_ITEMS_OFFSET                = 0x05874B   # SignItems            (136 bytes; bank $16 — door signpost item per door index, LevelCoinItems encoding)
+SIGN_MESSAGES_OFFSET             = 0x13C800   # SignMessages         (136 * 96 bytes; SignFont glyphs per door signpost)
+TRAP_SIGN_TABLE_OFFSET           = 0x0587D3   # TrapSignTable        (136 bytes; bank $16 — 0, TRAP_* or DOOR_KEY_CODE_BASE + door index)
+SIGN_KEYRING_TARGETS_OFFSET      = 0x05901E   # SignKeyringTargets   (136 bytes; bank $16 pinned — per door index, a signpost keyring's owlevel 1-25, $FF=none)
+# What a shop slot hands over when bought with no client attached
+# (GrantShopItem, door_key_page.asm; pinned at bank $16 $5000).
+SHOP_GRANT_ITEMS_OFFSET          = 0x059000   # ShopGrantItems       (10 bytes; LevelCoinItems encoding, $FF=nothing)
+SHOP_KEYRING_TARGETS_OFFSET      = 0x05900A   # ShopKeyringTargets   (10 bytes; $FF=not keyring, 1-25=target owlevel)
+TRAP_SHOP_TABLE_OFFSET           = 0x059014   # TrapShopTable        (10 bytes; 0, TRAP_* or DOOR_KEY_CODE_BASE + door index)
 TRAP_BOSS_TABLE_OFFSET           = 0x058696   # TrapBossTable        (10 bytes;  bank $16 — 0=no trap, 1-5=TRAP_*)
 BOSS_KEYRING_TARGETS_OFFSET      = 0x0586A0   # BossKeyringTargets   (10 bytes;  bank $16 — $FF=not keyring, 1-25=target owlevel)
 TREASURE_DUMMY_TILE_OFFSET       = 0x099940   # TreasureGfx[$65] — 64 bytes (4 tiles, 2bpp)
@@ -60,6 +73,8 @@ TREASURE_ICE_SKATIN_TILE_OFFSET  = 0x099bc0   # TreasureIceSkatinFormGfx — 64 
 TREASURE_FLAT_TILE_OFFSET        = 0x099c00   # TreasureFlatFormGfx      — 64 bytes (4 tiles, 2bpp)
 TREASURE_PUFFY_TILE_OFFSET       = 0x099c40   # TreasurePuffyFormGfx     — 64 bytes (4 tiles, 2bpp)
 TREASURE_ROLL_TILE_OFFSET        = 0x099c80   # TreasureRollFormGfx      — 64 bytes (4 tiles, 2bpp)
+TREASURE_DOOR_KEY_TILE_OFFSET    = 0x099d00   # TreasureDoorKeyGfx       — 64 bytes (4 tiles, 2bpp)
+TREASURE_DOOR_UNLOCK_TILE_OFFSET = 0x099d40   # TreasureDoorUnlockGfx    — 64 bytes (4 tiles, 2bpp)
 
 # Vanilla Form icon extractions. Each entry:
 #   (kind, offset, length, crop_x, crop_y, dest_offset)
@@ -103,11 +118,32 @@ FORM_ICON_FLIPPED_EXTRACTIONS = (
     # motion trail is on the right (matches rolling right visually).
     ("sprite_raw", 0x025000, 2048, 112, 32, TREASURE_ROLL_TILE_OFFSET),
 )
-TREASURE_DUMMY_PAL_OFFSET        = 0x09BC45   # TreasureOBPals[$65] — 1 byte (palette index)
+# Graphics built from the user's vanilla font (RLE, 16 tiles wide) at patch
+# time, so none ship: the signpost box's down arrow (SignFontArrow: 2 1bpp
+# glyphs, see _build_sign_arrow) and the message/key tracker fonts' letters
+# (see _build_vanilla_font_tiles).
+VANILLA_FONT_SOURCE = (0x1f1d5d, 3685)
+SIGN_ARROW_GLYPHS_OFFSET         = 0x052C82   # SignFontArrow
+MSG_FONT_TILES_OFFSET            = 0x027800   # MsgFontTiles — 32 bytes per glyph
+TITLE_SMALL_FONT_OFFSET          = 0x09AC52   # TitleSmallFontGfx — 16 bytes per tile
+CHECKS_EXTRA_TILES_OFFSET        = 0x09AAB2   # ChecksExtraTilesGfx — 16 bytes per tile
+
+# Door key icon: the locked door's handle and keyhole, cut out of the vanilla
+# door tiles (main_tiles38, plain 16-tile-wide sheet) — see _build_door_key_icon.
+DOOR_KEY_ICON_SOURCE = (0x157000, 2048)
+# The "!" bubble's left half: WarioClearGfx (bank $0b, $7000) tile $48 and
+# the one below it (8x16 OBJ pair) — see _build_door_unlock_icon.
+DOOR_UNLOCK_ICON_SOURCE = 0x02f000 + 0x48 * 16
+
+TREASURE_DUMMY_PAL_OFFSET        = 0x09BD05   # TreasureOBPals[$65] — 1 byte (palette index)
 TREASURE_GFX_BASE                = 0x098000   # TreasureGfx[0] — each entry 64 bytes
-TREASURE_PAL_BASE                = 0x09BBE0   # TreasureOBPals[0] — each entry 1 byte
+TREASURE_PAL_BASE                = 0x09BCA0   # TreasureOBPals[0] — each entry 1 byte
 KEY_COLOR_PALS = [0x08, 0x05, 0x06, 0x07]    # OBPAL: grey, red, green, blue
-OBPAL_TREASURE_PURPLE = 0x09                  # Combined unlock items
+OBPAL_TREASURE_PURPLE = 0x09
+# Combined unlock items: blue (OBPAL_TREASURE_BLUE). Purple until 2026-11-29;
+# in a level purple and yellow pictures share one sprite palette, so no item
+# is purple any more (see PatchCoinPicturePalettes, key_labels.asm).
+COMBINED_ITEM_PAL = 0x07
 
 # Coin-bundle items (repurposed crest treasure IDs $51-$54). Each gets its
 # own OBPAL_TREASURE_* so wherever the coin bundle lands (chest / key /
@@ -213,6 +249,102 @@ def _encode_icon_from_pixels(pixels, crop_x: int, crop_y: int,
     return encode_tile(0, 0) + encode_tile(1, 0) + encode_tile(0, 1) + encode_tile(1, 1)
 
 
+def _build_door_key_icon(pixels) -> bytes:
+    """The door key popup icon: the handle and keyhole drawn on the vanilla
+    padlock door (main_tiles38 tiles 26/42, sheet pixels x 80-86, y 11-23),
+    cut out of the door panel and centred on a 16x16 canvas.
+      - door-panel pixels (colour 2) reachable from the crop's edge become
+        transparent, as do the 2 door-frame pixels the crop catches;
+      - colour 0 (the knob's shine, the keyhole ring) becomes 1, as 0 is
+        transparent in an icon; 1 becomes 2."""
+    x0, y0, w, h = 80, 11, 7, 13
+    crop = [[pixels[y0 + y][x0 + x] for x in range(w)] for y in range(h)]
+    panel = set()
+    stack = [(y, x) for y in range(h) for x in range(w)
+             if y in (0, h - 1) or x in (0, w - 1)]
+    while stack:
+        y, x = stack.pop()
+        if not (0 <= y < h and 0 <= x < w) or (y, x) in panel or crop[y][x] != 2:
+            continue
+        panel.add((y, x))
+        stack += [(y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)]
+    panel |= {(0, 5), (12, 5)}  # door frame
+    remap = {0: 1, 1: 2, 2: 2, 3: 3}
+    canvas = [[0] * 16 for _ in range(16)]
+    for y in range(h):
+        for x in range(w):
+            if (y, x) not in panel:
+                canvas[1 + y][4 + x] = remap[crop[y][x]]
+    return _encode_icon_from_pixels(canvas, 0, 0)
+
+
+def _build_door_unlock_icon(tiles: bytes) -> bytes:
+    """The underwater door unlock popup icon: the vanilla "!" bubble (the
+    chest-opening pose's), 2 stacked tiles of its left half, the right half
+    their mirror image (as the game draws it, with OAM_XFLIP)."""
+    canvas = [[0] * 16 for _ in range(16)]
+    for t in range(2):
+        for r in range(8):
+            lo, hi = tiles[t * 16 + r * 2], tiles[t * 16 + r * 2 + 1]
+            for c in range(8):
+                p = ((lo >> (7 - c)) & 1) | (((hi >> (7 - c)) & 1) << 1)
+                canvas[t * 8 + r][c] = p
+                canvas[t * 8 + r][15 - c] = p
+    return _encode_icon_from_pixels(canvas, 0, 0)
+
+
+def _build_sign_arrow(pixels) -> bytes:
+    """The message box's down arrow: the vanilla font's (tile 13, 21; text =
+    its 2 lightest colours) as 2 1bpp glyphs, left then right half, shifted
+    so it centres on the line between them (the box's middle)."""
+    rows = [sum((pixels[21 * 8 + r][13 * 8 + c] < 2) << (7 - c) for c in range(8))
+            for r in range(8)]
+    arrow = [row << 3 for row in rows]  # 5 wide at 1-5 -> 6-10 of 16
+    return bytes(v >> 8 for v in arrow) + bytes(v & 0xFF for v in arrow)
+
+
+def _build_vanilla_font_tiles(font: bytes) -> "list[tuple[int, bytes]]":
+    """(offset, bytes) writes for the hack's fonts' letters, which are the
+    vanilla font's (font.2bpp: digits $130, A-P $140, Q-Z $150, dash $15A;
+    ink = colour 0):
+      - MsgFontTiles (tools/build_msg_font.py): 8x16 sprite pairs, ink as
+        colour 1 with a colour-2 drop shadow one pixel down-right, in the
+        order A-Z, 0-9, space, -, &, . (space, & and . are hand-made);
+      - TitleSmallFontGfx / ChecksExtraTilesGfx: 8x8 tiles, ink as colour 3
+        with a colour-2 shadow one pixel down-right."""
+    def ink(tile: int) -> "list[int]":
+        b = font[tile * 16:tile * 16 + 16]
+        return [~(b[2 * r] | b[2 * r + 1]) & 0xFF for r in range(8)]
+
+    def letter(ch: str) -> int:
+        if ch.isdigit():
+            return 0x130 + int(ch)
+        if ch == "-":
+            return 0x15A
+        return 0x140 + ord(ch) - ord("A")
+
+    def sprite_pair(tile: int) -> bytes:
+        body = ink(tile) + [0] * 8                      # 8x16, rows of colour 1
+        shadow = [((body[r - 1] >> 1) & ~body[r]) & 0xFF if r else 0 for r in range(16)]
+        return bytes(x for r in range(16) for x in (body[r], shadow[r]))
+
+    def small(tile: int) -> bytes:
+        k = ink(tile)
+        return bytes(x for r in range(8)
+                     for x in (k[r], k[r] | ((k[r - 1] >> 1) if r else 0)))
+
+    writes = []
+    for i, ch in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -"):
+        if ch != " ":
+            writes.append((MSG_FONT_TILES_OFFSET + i * 32, sprite_pair(letter(ch))))
+    for i, ch in enumerate("KEYS,BOCHT"):
+        if ch != ",":
+            writes.append((TITLE_SMALL_FONT_OFFSET + i * 16, small(letter(ch))))
+    for i, ch in ((2, "W"), (3, "N"), (5, "D"), (6, "G"), (7, "R")):
+        writes.append((CHECKS_EXTRA_TILES_OFFSET + i * 16, small(letter(ch))))
+    return writes
+
+
 def _build_mirrored_icon(pixels, crop_x: int, crop_y: int, half_w: int, half_h: int) -> bytes:
     """Build a 16x16 icon by horizontally mirroring a half-sprite:
       1. Take a half_w x half_h crop at (crop_x, crop_y) from the source grid.
@@ -278,6 +410,10 @@ MUSIC_BOXES_REQUIRED_OFFSET      = 0x080F85   # MusicBoxesRequired byte in Bank 
 BOSSES_REQUIRED_OFFSET           = 0x081070   # BossesRequired byte in Bank 20 (0 = boss wincon disabled)
 VICTORY_CONDITION_OPT_OFFSET     = 0x081071   # VictoryConditionOpt byte in Bank 20 (0=music_boxes, 1=bosses)
 TOTAL_AP_CHECKS_OFFSET           = 0x08107C   # TotalAPChecks 2-byte BCD in Bank 20 (denominator on treasure-map "NNN/MMM")
+RICHTERTOFFEN_SHAKE_OFFSET       = 0x041106   # CountRichtertoffenFunc.LandShake: `jp DoGroundShake` in Bank $10 (made a `ret` with the enemizer)
+AP_OVERWORLD_MSGS_OFFSET         = 0x05BFEF   # APOverworldMsgs: 1 = the ROM shows overworld messages itself (read by the client)
+AP_AUTH_TOKEN_OFFSET             = 0x05BFF0   # APAuthToken: the last 16 bytes of Bank $16 (pinned); the client logs in with them (client.py set_auth)
+AP_CHECK_COUNT_MASK_OFFSET       = 0x004D4C   # RecomputeAPChecksCollected.mask in Bank 1 (AP_CHECKS_* bits: the kinds of check counted)
 START_WITH_AXE_OFFSET            = 0x080F86   # StartWithAxeOpt byte in Bank 20
 START_WITH_MAG_GLASS_OFFSET      = 0x080F87   # StartWithMagnifyingGlassOpt byte in Bank 20
 ENTRANCE_SHUFFLE_OPT_OFFSET      = 0x080F88   # EntranceShuffleOpt byte in Bank 20 (0 = off, non-zero = on; gates the "?????" reveal system)
@@ -285,8 +421,20 @@ SHOP_PRICES_OFFSET               = 0x080F89   # ShopPrices table in Bank 20 (10 
 SHOPSANITY_MODE_OFFSET           = 0x080F9D   # ShopsanityModeOpt byte in Bank 20 (0 = off → shop tile hidden; 1 = on)
 SHOP_SLOT_ITEMS_OFFSET           = 0x080F9E   # ShopSlotItems table in Bank 20 (10 bytes = treasure ID per shop slot)
 SHOP_SLOT_NAMES_OFFSET           = 0x080FA8   # ShopSlotNamesTable in Bank 20 (10 slots × 20 bytes = 200 bytes, msg-font encoded)
+# ShopSlotLongNames (bank $16, pinned at $7400): each slot's full name, which
+# the shop scrolls when it is longer than 10 letters. SHOP_LONG_NAME_SIZE
+# glyphs a slot, from the left, padded with spaces.
+SHOP_LONG_NAMES_OFFSET           = 0x05B400
+SHOP_LONG_NAME_SIZE              = 56
 SHOP_SLOT_KEY_COLORS_OFFSET      = 0x081072   # ShopSlotKeyColors table in Bank 20 (10 bytes, $FF = not a key, 0-3 = grey/red/green/blue)
-HIDDEN_PASSAGES_REVEALED_OFFSET = 0x01FDF6  # HiddenPassagesRevealedOpt byte in Bank 07 (moved from Bank 3 during reveal-hidden-blocks refactor)
+# Locked Doors off: an end mark ($ff) at the top of each door table, so the
+# door system finds no doors, plaques, signposts, palettes or padlock art
+LOCKED_DOORS_TABLE_OFFSET        = 0x023A2A   # LockedDoors
+DOOR_SIGNS_TABLE_OFFSET          = 0x022FA7   # DoorSigns
+DOOR_PALETTES_TABLE_OFFSET       = 0x022C0E   # DoorPalettes
+PADLOCK_LOADS_TABLE_OFFSET       = 0x022F19   # PadlockLoads
+DOOR_KEYS_PAGE_OPT_OFFSET        = 0x09BEDC   # DoorKeysPageOpt byte in Bank 26 (1 = pause screen has the door-key pages)
+HIDDEN_PASSAGES_REVEALED_OFFSET = 0x01FE3F  # HiddenPassagesRevealedOpt byte (floating ROMX section — re-check after linker shifts)
 GOLF_PRICE_OPT_OFFSET            = 0x003A00   # GolfPriceOpt byte in Home bank
 GOLF_BUILDING_OPT_OFFSET         = 0x003A01   # GolfBuildingOpt byte in Home bank
 DISABLE_PAL_CYCLE_OFFSET         = 0x003A02   # DisablePalCycleOpt byte in Home bank
@@ -303,7 +451,7 @@ GOLF_PAR_HINT_FREQ_OFFSET        = 0x003A6E   # GolfParHintFrequencyOpt byte in 
 # Vanilla source is `$04`; the AP option lets the player pick 1-10 without
 # touching the ROM layout. Re-audit if hidden_figure.asm changes above line 15.
 RUDY_HIT_POINTS_OFFSET           = 0x04CC94
-TREASURE_OB_PALS_OFFSET          = 0x09BBE0   # TreasureOBPals table (indexed by treasure ID)
+TREASURE_OB_PALS_OFFSET          = 0x09BCA0   # TreasureOBPals table (indexed by treasure ID)
 
 # Combined-item companion chains: collecting key → also grant value (chained).
 # Tusk Set: $24→$25→$26 (two hops).
@@ -479,6 +627,18 @@ class WL3PatchExtension(APPatchExtension):
                 pixels = _decode_tilemap(raw, width_tiles=16)
             encoded = _encode_icon_from_pixels(pixels, crop_x, crop_y, flip_h=True)
             rom[dest_offset:dest_offset + len(encoded)] = encoded
+        src_offset, src_length = DOOR_KEY_ICON_SOURCE
+        pixels = _decode_tilemap(vanilla[src_offset:src_offset + src_length], width_tiles=16)
+        encoded = _build_door_key_icon(pixels)
+        rom[TREASURE_DOOR_KEY_TILE_OFFSET:TREASURE_DOOR_KEY_TILE_OFFSET + len(encoded)] = encoded
+        encoded = _build_door_unlock_icon(vanilla[DOOR_UNLOCK_ICON_SOURCE:DOOR_UNLOCK_ICON_SOURCE + 32])
+        rom[TREASURE_DOOR_UNLOCK_TILE_OFFSET:TREASURE_DOOR_UNLOCK_TILE_OFFSET + len(encoded)] = encoded
+        src_offset, src_length = VANILLA_FONT_SOURCE
+        font = _wl3_rle_decompress(vanilla[src_offset:src_offset + src_length])
+        encoded = _build_sign_arrow(_decode_tilemap(font, width_tiles=16))
+        rom[SIGN_ARROW_GLYPHS_OFFSET:SIGN_ARROW_GLYPHS_OFFSET + len(encoded)] = encoded
+        for offset, data in _build_vanilla_font_tiles(font):
+            rom[offset:offset + len(data)] = data
         return bytes(rom)
 
     @staticmethod
@@ -1026,6 +1186,15 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
     patch.write_token(APTokenTypes.WRITE, LEVEL_COIN_ITEMS_OFFSET,  bytes(coin_items))
     patch.write_token(APTokenTypes.WRITE, COIN_PAL_OVERRIDE_OFFSET, bytes(coin_pals))
 
+    # Coin-blocksanity per-block item + palette tables (200 bytes each,
+    # bank $09) — separate space from the musical-coin tables above so the
+    # two options' slots never collide. GrantColourCoinBlockItem reads the
+    # item table (plus the trap table below) to grant the real local item
+    # on pickup, alongside the vanilla +10 coins and the AP location check.
+    coin_block_items, coin_block_pals = world._build_coin_block_assignments()
+    patch.write_token(APTokenTypes.WRITE, LEVEL_COLOUR_COIN_BLOCK_ITEMS_OFFSET,  bytes(coin_block_items))
+    patch.write_token(APTokenTypes.WRITE, COLOUR_COIN_BLOCK_PAL_OVERRIDE_OFFSET, bytes(coin_block_pals))
+
     # Write keysanity mode flag (0=vanilla, 1=simple, 2=full)
     from .options import KeyShuffle
     patch.write_token(APTokenTypes.WRITE, KEYSANITY_MODE_OFFSET,
@@ -1051,9 +1220,9 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
         if item.name in KEY_ITEM_TABLE:
             color = KEY_ITEM_TABLE[item.name].color_index
             pal_overrides[idx] = KEY_COLOR_PALS[color]
-        # Combined items → purple palette
+        # Combined items → their own palette (COMBINED_ITEM_PAL)
         elif item.name in COMBINED_ITEMS:
-            pal_overrides[idx] = OBPAL_TREASURE_PURPLE
+            pal_overrides[idx] = COMBINED_ITEM_PAL
         # Keyrings → force yellow (default TreasureOBPals already points here,
         # but explicit override ensures non-stop chest pop-up renders correctly).
         elif item.name in KEYRING_ITEM_TABLE:
@@ -1065,7 +1234,7 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
     patch.write_token(APTokenTypes.WRITE, CHEST_KEY_PAL_OFFSET, bytes(pal_overrides))
 
     # Per-key palette overrides: in full keysanity, combined items at key
-    # slots render with the purple palette (same as chest treatment). Index
+    # slots render with COMBINED_ITEM_PAL (same as chest treatment). Index
     # into KeyPaletteOverrides = (owlevel-1)*4 + color_index (matches
     # LevelKeyPool layout). Values: 0xFF = default (use item's own palette),
     # else an OBPAL_TREASURE_* constant.
@@ -1079,7 +1248,7 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
                 continue
             if item.name in COMBINED_ITEMS:
                 idx = (loc_data.owlevel - 1) * 4 + loc_data.color_index
-                key_pal_overrides[idx] = OBPAL_TREASURE_PURPLE
+                key_pal_overrides[idx] = COMBINED_ITEM_PAL
             elif item.name in COIN_BUNDLE_PALS:
                 idx = (loc_data.owlevel - 1) * 4 + loc_data.color_index
                 key_pal_overrides[idx] = COIN_BUNDLE_PALS[item.name]
@@ -1127,6 +1296,28 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
                 coin_keyring_targets[loc_data.loc_index] = KEYRING_ITEM_TABLE[item.name].owlevel
     patch.write_token(APTokenTypes.WRITE, COIN_KEYRING_TARGETS_OFFSET, bytes(coin_keyring_targets))
 
+    # The same for coin blocks and door signposts, so a keyring found there
+    # is granted by the ROM too (GrantColourCoinBlockItem / GrantSignItem).
+    coin_block_keyring_targets = bytearray([0xFF] * 200)
+    if world.options.coin_blocksanity:
+        from .locations import COIN_BLOCK_LOCATION_TABLE as _CBLT
+        for loc_name, loc_data in _CBLT.items():
+            item = world.multiworld.get_location(loc_name, world.player).item
+            if item is not None and item.player == world.player and item.name in KEYRING_ITEM_TABLE:
+                coin_block_keyring_targets[loc_data.loc_index] = KEYRING_ITEM_TABLE[item.name].owlevel
+    patch.write_token(APTokenTypes.WRITE, COLOUR_COIN_BLOCK_KEYRING_TARGETS_OFFSET,
+                      bytes(coin_block_keyring_targets))
+
+    from .items import MAX_LOCKED_DOORS as _MAX_DOORS
+    sign_keyring_targets = bytearray([0xFF] * _MAX_DOORS)
+    if world.options.locked_doors:
+        from .locations import DOOR_SIGN_LOCATION_TABLE as _DSLT
+        for loc_name, loc_data in _DSLT.items():
+            item = world.multiworld.get_location(loc_name, world.player).item
+            if item is not None and item.player == world.player and item.name in KEYRING_ITEM_TABLE:
+                sign_keyring_targets[loc_data.door_index] = KEYRING_ITEM_TABLE[item.name].owlevel
+    patch.write_token(APTokenTypes.WRITE, SIGN_KEYRING_TARGETS_OFFSET, bytes(sign_keyring_targets))
+
     # --- initial inventory bits ---
     # Precollected items (start_with_axe, random_level_starts, etc.) are usually
     # delivered by the AP client on connect. Bake them into ROM tables too so a
@@ -1139,6 +1330,7 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
         KEYRING_ITEM_TABLE as _KRT,
         PROGRESSIVE_ITEMS as _PI,
         TRANSFORM_UNLOCK_ITEMS as _TUI,
+        ROOM_KEY_ITEMS as _RKI,
         ITEM_TABLE as _IT,
     )
     initial_treasures = bytearray((0x65 // 8) + 1)  # 13 bytes, matches wTreasuresCollected
@@ -1165,6 +1357,8 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
             for tid in _CC[name]:
                 if 0 <= tid < 0x65:
                     initial_treasures[tid >> 3] |= 1 << (tid & 7)
+        elif name in _RKI:
+            pass  # door key: tier_ids is a gem placeholder; AP client delivers
         elif name in _PI:
             # Progressive start: grant tier 1 (matches AP "one precollected = first tier").
             tid = _PI[name].tier_ids[0]
@@ -1199,6 +1393,18 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
     trap_coin_table = list(world._build_trap_coin_table())
     patch.write_token(APTokenTypes.WRITE, TRAP_COIN_TABLE_OFFSET, bytes(trap_coin_table))
 
+    # Same dispatch for traps placed at coin-block locations (coin
+    # blocksanity). GrantColourCoinBlockItem reads TrapColourCoinBlockTable;
+    # LevelColourCoinBlockItems keeps a gem/disguise placeholder.
+    trap_coin_block_table = list(world._build_trap_coin_block_table())
+    patch.write_token(APTokenTypes.WRITE, TRAP_COLOUR_COIN_BLOCK_TABLE_OFFSET, bytes(trap_coin_block_table))
+
+    # Door signpost tables (GrantSignItem, bank $16), indexed by door index.
+    sign_items, trap_sign_table = world._build_sign_assignments()
+    patch.write_token(APTokenTypes.WRITE, SIGN_ITEMS_OFFSET, bytes(sign_items))
+    patch.write_token(APTokenTypes.WRITE, TRAP_SIGN_TABLE_OFFSET, bytes(trap_sign_table))
+    patch.write_token(APTokenTypes.WRITE, SIGN_MESSAGES_OFFSET, world._build_sign_messages())
+
     # Boss-defeat item tables (offline grant). Only populated when the
     # boss_defeats option is on; otherwise all three tables ship as
     # defaults ($FF / $00 / $FF) and GrantBossItem's ret-on-$FF path
@@ -1226,13 +1432,36 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
     # coins/bosses/shops gated by their options. Written as 2-byte BCD,
     # big-endian ([hundreds nibble][tens|ones]) matching the ROM's
     # PrintAPCheckDualCount reader.
+    # count_mask: the same kinds as bits (AP_CHECKS_*, treasure_constants.asm),
+    # so the collected count (pause screen and credits) leaves out flags of
+    # checks this seed doesn't have (boss kills with Boss Defeats off, ...).
+    from .locations import DOOR_SIGN_LOCATION_TABLE
     total_checks = 100 + 100  # chests + keys (always)
+    count_mask = 0b000001
     if world.options.bigcoinsanity:
         total_checks += 200
+        count_mask |= 0b000010
     if world.options.boss_defeats:
         total_checks += 10
+        count_mask |= 0b000100
     if world.options.shopsanity:
         total_checks += 10
+        count_mask |= 0b001000
+    if world.options.coin_blocksanity:
+        total_checks += 44
+        count_mask |= 0b010000
+    if world.options.locked_doors:
+        total_checks += len(DOOR_SIGN_LOCATION_TABLE)   # a signpost per locked door that has one
+        count_mask |= 0b100000
+    patch.write_token(APTokenTypes.WRITE, AP_CHECK_COUNT_MASK_OFFSET, bytes([count_mask]))
+    # Enemizer: Count Richtertoffen's landing no longer shakes the ground.
+    # The shake stuns Wario and drops him off ladders, and the enemizer can
+    # put him in a room where a ladder is the only way on. `jp DoGroundShake`
+    # becomes `ret` (+ 2 unused bytes): he lands with the sound, no shake.
+    if world.options.enemizer:
+        patch.write_token(APTokenTypes.WRITE, RICHTERTOFFEN_SHAKE_OFFSET, bytes([0xC9, 0x00, 0x00]))
+    # This ROM's login token (WL3World.generate_basic / modify_multidata).
+    patch.write_token(APTokenTypes.WRITE, AP_AUTH_TOKEN_OFFSET, world.auth)
     hundreds = total_checks // 100
     tens_ones = total_checks % 100
     bcd_hi = hundreds & 0x0F           # e.g. 4 → 0x04
@@ -1339,9 +1568,21 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
                 out.append(0x26)
             elif ch == '.':
                 out.append(0x27)
+            elif ch in "'’‘`":
+                out.append(0x28)
             else:
                 out.append(0x24)   # unknown → blank
         return bytes(out)
+
+    def _long_name(text: str) -> bytes:
+        """A shop slot's full name for ShopSlotLongNames: runs of spaces
+        (and of characters the font lacks) closed up, cut to the slot's
+        size, padded with spaces."""
+        enc = _encode_msgfont(" ".join(text.split()))
+        while b"\x24\x24" in enc:
+            enc = enc.replace(b"\x24\x24", b"\x24")
+        enc = enc.strip(b"\x24")[:SHOP_LONG_NAME_SIZE].rstrip(b"\x24")
+        return enc + b"\x24" * (SHOP_LONG_NAME_SIZE - len(enc))
 
     # Compact per-item shop labels. Anything not listed here uses its
     # AP item name, uppercased and truncated to 10 chars.
@@ -1510,6 +1751,11 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
     )
     shop_slot_items = bytearray([0x65] * NUM_SHOP_SLOTS)
     shop_slot_names = bytearray(b'\x24' * (NUM_SHOP_SLOTS * 20))
+    shop_long_names = bytearray(b'\x24' * (NUM_SHOP_SLOTS * SHOP_LONG_NAME_SIZE))
+
+    def set_long_name(slot: int, text: str) -> None:
+        at = slot * SHOP_LONG_NAME_SIZE
+        shop_long_names[at:at + SHOP_LONG_NAME_SIZE] = _long_name(text)
     shop_slot_key_colors = bytearray([0xFF] * NUM_SHOP_SLOTS)  # FF = not a key
     if shopsanity_on:
         for loc_name, loc_data in SHOP_LOCATION_TABLE.items():
@@ -1531,6 +1777,7 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
                 else:
                     shop_slot_items[slot] = 0x4F  # Green Gem
                 shop_slot_names[slot*20:slot*20+20] = _center_pad("AP ITEM")
+                set_long_name(slot, f"{item.name} for {world.multiworld.get_player_name(item.player)}")
                 continue
             # Traps get a disguised sprite + matching label rolled from
             # the shared pool so the shop doesn't visibly telegraph a
@@ -1542,6 +1789,7 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
                     label, sprite_tid = disguise
                     shop_slot_items[slot] = sprite_tid if 0 < sprite_tid < 0x65 else 0x65
                     shop_slot_names[slot*20:slot*20+20] = _center_pad(label[:10])
+                    set_long_name(slot, label)    # the disguise's name, not the trap's
                     continue
                 # Empty pool → fall through to the normal (revealing) path.
             # Same-player item — pick tile ID + short label.
@@ -1555,6 +1803,11 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
             elif item.name in KEYRING_ITEM_TABLE:
                 # Keyrings aren't in ITEM_TABLE; use the keyring sprite.
                 shop_slot_items[slot] = KEYRING_TREASURE_ID
+            elif item.code is not None and 7_770_600 <= item.code < 7_770_736:  # a door key (ROOM_KEY_BASE_ITEM_ID + door index)
+                # Door keys keep the gem in the shop: the shop slot's id is
+                # also what a purchase grants, and the door key icon ($74)
+                # is display-only.
+                shop_slot_items[slot] = 0x4E
             else:
                 item_data = ITEM_TABLE.get(item.name)
                 if item_data is not None:
@@ -1577,12 +1830,45 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
                     if key_data is not None:
                         shop_slot_key_colors[slot] = key_data.color_index
             shop_slot_names[slot*20:slot*20+20] = _center_pad(_shop_label_for(item))
+            set_long_name(slot, item.name)
     patch.write_token(APTokenTypes.WRITE, SHOP_SLOT_ITEMS_OFFSET,
                       bytes(shop_slot_items))
     patch.write_token(APTokenTypes.WRITE, SHOP_SLOT_NAMES_OFFSET,
                       bytes(shop_slot_names))
+    patch.write_token(APTokenTypes.WRITE, SHOP_LONG_NAMES_OFFSET,
+                      bytes(shop_long_names))
     patch.write_token(APTokenTypes.WRITE, SHOP_SLOT_KEY_COLORS_OFFSET,
                       bytes(shop_slot_key_colors))
+
+    # What each slot hands over when it is bought with no client attached
+    # (GrantShopItem). Not the same as shop_slot_items above, which is the
+    # slot's picture: a trap shows a disguise, a door key a gem, a level
+    # key the key portrait. Foreign items stay $FF (the client delivers).
+    shop_grant_items = bytearray([0xFF] * NUM_SHOP_SLOTS)
+    shop_keyring_targets = bytearray([0xFF] * NUM_SHOP_SLOTS)
+    trap_shop_table = bytearray(NUM_SHOP_SLOTS)
+    if shopsanity_on:
+        from .items import SIDE_TABLE_CODES
+        for loc_name, loc_data in SHOP_LOCATION_TABLE.items():
+            try:
+                location = world.multiworld.get_location(loc_name, world.player)
+            except KeyError:
+                continue
+            item = location.item
+            if item is None or item.player != world.player:
+                continue
+            slot = loc_data.slot_index
+            side_code = SIDE_TABLE_CODES.get(item.code, 0)
+            if side_code:                              # a trap or a door key
+                trap_shop_table[slot] = side_code
+            elif item.name in KEYRING_ITEM_TABLE:
+                shop_grant_items[slot] = KEYRING_TREASURE_ID
+                shop_keyring_targets[slot] = KEYRING_ITEM_TABLE[item.name].owlevel
+            else:
+                shop_grant_items[slot] = world._side_item_display(item)[0]
+    patch.write_token(APTokenTypes.WRITE, SHOP_GRANT_ITEMS_OFFSET, bytes(shop_grant_items))
+    patch.write_token(APTokenTypes.WRITE, SHOP_KEYRING_TARGETS_OFFSET, bytes(shop_keyring_targets))
+    patch.write_token(APTokenTypes.WRITE, TRAP_SHOP_TABLE_OFFSET, bytes(trap_shop_table))
 
     # Rudy (Hidden Figure) hit points — patch the immediate byte in
     # HiddenFigureFunc's initializer so a player-chosen 1-10 controls
@@ -1735,7 +2021,12 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
                 "group_val_mul": shared_level_val_mul,
             })
 
-    if world.options.overworld_bg_palette_shuffle:
+    # Overworld Palette Shuffle: one choice per map side (north, west, south,
+    # east): vanilla, full_shuffle or a season
+    from .options import overworld_palette_sides
+    ow_sides = overworld_palette_sides(world.options.overworld_bg_palette_shuffle, world.random)
+    ow_all_full = all(v == "full_shuffle" for v in ow_sides)
+    if "full_shuffle" in ow_sides:
         # All overworld palettes share ONE hue rotation so adjacent terrain
         # types (mountain / ground / grass / etc — each in its own palette
         # entry) stay thematically related instead of rotating independently
@@ -1755,6 +2046,15 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
         sorted_entries = sorted(OVERWORLD_BG_PALETTES, key=lambda e: e[0])
         for i, (offset, length, _group) in enumerate(sorted_entries):
             if offset in OW_OBJ_PALETTE_OFFSETS:
+                continue
+            # a map side's own palettes (six 40-palette blocks from Pals_84000:
+            # the four sides, then North's and West's all-crayons versions)
+            # follow that side's choice; everything else on the overworld is
+            # only shuffled when all four sides are
+            if 0x84000 <= offset < 0x84000 + 6 * 0x140:
+                if ow_sides[[0, 1, 2, 3, 0, 1][(offset - 0x84000) // 0x140]] != "full_shuffle":
+                    continue
+            elif not ow_all_full:
                 continue
             if i + 1 < len(sorted_entries):
                 next_off = sorted_entries[i + 1][0]
@@ -1779,8 +2079,8 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
         # smashed the treasure requirements table for owlevels 22-25
         # (Colossal Hole, Warped Void, East Crater, Forest of Fear),
         # forcing every high-level variant to fail its treasure check.
-        TITLE_PALETTE_OFFSETS = [0x5365, 0x53a5, 0x53e5, 0x5425]
-        for offset in TITLE_PALETTE_OFFSETS:
+        TITLE_PALETTE_OFFSETS = [0x536a, 0x53aa, 0x53ea, 0x542a]
+        for offset in (TITLE_PALETTE_OFFSETS if ow_all_full else ()):
             palette_params["overworld_bg"].append({
                 "offset": offset,
                 "length": 64,
@@ -1897,6 +2197,23 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
     patch.write_token(APTokenTypes.WRITE, HIDDEN_PASSAGES_REVEALED_OFFSET,
                       bytes([int(world.options.hidden_passages_revealed)]))
 
+    # Overworld Palette Shuffle, seasons — write each season's colours over
+    # its map side's palettes (only the colours it changes; see
+    # tools/build_ow_seasons.py).
+    from .ow_season_data import OW_SEASON_BLOCK_SIDE, OW_SEASON_PATCHES
+    for block, side in enumerate(OW_SEASON_BLOCK_SIDE):
+        for offset, data in OW_SEASON_PATCHES.get(ow_sides[side], {}).get(block, ()):
+            patch.write_token(APTokenTypes.WRITE, offset, data)
+
+    # Locked Doors off — end every door table at its first row: no door is
+    # locked and no padlock, plaque or signpost is drawn.
+    if not world.options.locked_doors:
+        for offset in (LOCKED_DOORS_TABLE_OFFSET, DOOR_SIGNS_TABLE_OFFSET,
+                       DOOR_PALETTES_TABLE_OFFSET, PADLOCK_LOADS_TABLE_OFFSET):
+            patch.write_token(APTokenTypes.WRITE, offset, bytes([0xFF]))
+        # ... and the pause screen skips its door-key pages
+        patch.write_token(APTokenTypes.WRITE, DOOR_KEYS_PAGE_OPT_OFFSET, bytes([0x00]))
+
     # --- Random dialog text variants ---
     # tools/build_text_variants.py bundles all compiled RLE blobs from
     # src/text/en/*_variants/ into text_variants.py. We pick one per
@@ -1940,6 +2257,8 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
     }
     patch.write_file("enemizer_params.json",
                      _json.dumps(enemizer_params).encode("utf-8"))
+    # The seed's logic settings, for the offline debug tool's Logic page.
+    patch.write_file("logic.json", _json.dumps(world.logic_settings()).encode("utf-8"))
 
     # Embed the base bsdiff4 patch and token data into self.files so
     # APProcedurePatch.write_contents() includes them in the output zip.

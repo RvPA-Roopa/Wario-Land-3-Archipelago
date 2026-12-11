@@ -10,12 +10,13 @@ Setup:
   4. Launch ArchipelagoBizHawkClient.exe and connect to your AP server
 """
 
+import base64
 import logging
 import time
 from typing import TYPE_CHECKING, Optional
 
 from NetUtils import ClientStatus
-from worlds._bizhawk import read, write, RequestFailedError
+from worlds._bizhawk import read, write, guarded_write, RequestFailedError
 from worlds._bizhawk.client import BizHawkClient
 
 if TYPE_CHECKING:
@@ -105,6 +106,8 @@ ADDR_TREASURES_WRAM     = 0x2000   # WRAM domain offset for wTreasuresCollected 
 ADDR_UNLOCKED_LEVELS_WRAM = 0x1163 # wUnlockedLevels    (bank 1, 0xD163)
 ADDR_LEVEL_KEYS_WRAM      = 0x117C # wLevelKeys         (bank 1, 0xD17C)
 ADDR_KEY_INVENTORY_WRAM   = 0x1195 # wKeyInventory      (bank 1, 0xD195)
+ADDR_OVERWORLD_MSGS_ROM = 0x05BFEF  # APOverworldMsgs, ROM file offset (rom.py AP_OVERWORLD_MSGS_OFFSET)
+ADDR_AUTH_TOKEN_ROM = 0x05BFF0  # APAuthToken, ROM file offset (rom.py AP_AUTH_TOKEN_OFFSET)
 ADDR_OPENED_CHESTS_WRAM = 0x11AE # wOpenedChests        (bank 1, 0xD1AE)
                                    # (in AP Persistent to escape pause-menu collection screen wipe of $D800-$DFFF)
 ADDR_MSG_BUFFER_WRAM = 0x11BB # wMsgBuffer (bank 1, 0xD1BB) 96 bytes; scrolling marquee uses first ~40 as flat glyphs
@@ -157,6 +160,26 @@ ADDR_COIN_FLAGS_WRAM = 0x14A2  # wCoinFlags (bank 1 0xD4A2) — 25 bytes,
                                        # 1 bit per musical coin per level
                                        # (200 total). Bit (level-1)*8+idx
                                        # set on coinsanity pickup.
+ADDR_COLOUR_COIN_BLOCK_FLAGS_WRAM = 0x14E3  # wColourCoinBlockFlags (bank 1
+                                       # 0xD4E3) — 25 bytes, 1 bit per
+                                       # "always colour coin" block per
+                                       # level (up to 8).
+ADDR_DOOR_SIGN_FLAGS_WRAM = 0x1772    # wDoorSignFlags (bank 1, right after
+                                       # wDoorUsedFlags) — 17 bytes, bit N set
+                                       # when door N's signpost was read
+                                       # (BlockFunc_ReadSign).
+ADDR_DOOR_KEY_FLAGS_WRAM = 0x1750     # wDoorKeyFlags (bank 1 0xD750, pinned
+                                       # "Door State" section) — 17 bytes, one
+                                       # bit per locked door; bit N = door
+                                       # index N (DOOR_* in ROM, item ap_id -
+                                       # ROOM_KEY_BASE_ITEM_ID). Client sets it
+                                       # on receive so keys found anywhere
+                                       # (other worlds, !getitem, starting
+                                       # inventory) still unlock the door.
+ADDR_OBJ_TABLE_WRAM = 0x1000  # wObj1Flags (bank 1 0xD000) — 8 objects x 32
+                               # bytes; +0=Flags, +8=InteractionType per slot.
+OBJ_STRIDE = 32
+NUM_OBJECT_SLOTS = 8
 ADDR_STATE_WRAM = 0x009B  # wState (WRAM0 0xC09B) — main state machine
                                        # value; 0x0C = ST_GAME_OVER (DeathLink trigger).
 ADDR_NUM_COINS_WRAM = 0x0456  # wNumCoins (WRAM0 0xC456) — 2 bytes, big-endian BCD
@@ -179,6 +202,7 @@ CREST_COIN_GRANTS = {
 # Single source of truth lives in items.TRAP_AP_IDS (also used by
 # _build_trap_chest_table for offline trap dispatch).
 from .items import TRAP_AP_IDS, ITEM_TABLE, ID_TO_ITEM
+from .tracker_maps import ROOM_PANELS
 
 # AP item ID → list of (byte_idx, bit_idx) pairs to set in wTransformUnlocks[n].
 # byte_idx: 0 = wTransformUnlocks, 1 = wTransformUnlocks2
@@ -205,8 +229,13 @@ BOSS_DEFEAT_BASE_LOC_ID = 7_770_700  # AP loc ID = BOSS_DEFEAT_BASE_LOC_ID + bos
 NUM_BOSSES = 10                     # matches ROM wBossDefeatedFlags bit count
 SHOP_BASE_LOC_ID = 7_770_800        # AP loc ID = SHOP_BASE_LOC_ID + shop_slot_index (0-9)
 NUM_SHOP_SLOTS = 10                 # matches ROM wShopSlotsBought bit count
+COIN_BLOCK_BASE_LOC_ID = 7_770_900  # AP loc ID = COIN_BLOCK_BASE_LOC_ID + (owlevel-1)*8 + block_idx
+COIN_BLOCK_SLOTS_PER_LEVEL = 8       # matches ROM wColourCoinBlockFlags bit count per level
+DOOR_SIGN_BASE_LOC_ID = 7_771_100   # AP loc ID = DOOR_SIGN_BASE_LOC_ID + door index
+DOOR_FLAG_BYTES = 17                # 136 doors, one bit each (ROM DOOR_FLAG_BYTES)
 KEY_BASE_ITEM_ID = BASE_ITEM_ID + 300  # 7_770_300
-KEYRING_BASE_ITEM_ID = BASE_ITEM_ID + 700  # 7_770_700 (one per level, owlevel-1 offset)
+KEYRING_BASE_ITEM_ID = BASE_ITEM_ID + 800  # 7_770_800; clear of the door keys (600-735) (one per level, owlevel-1 offset)
+ROOM_KEY_BASE_ITEM_ID = BASE_ITEM_ID + 600  # Room-key items (proof of concept)
 
 # Item name categories for GolfParHints. Matched against the item name in
 # self._loc_items (populated from slot_data["loc_items"]).
@@ -290,6 +319,8 @@ class WL3Client(BizHawkClient):
         self._prev_level_keys:  bytes = bytes(25)
         self._prev_coin_flags:  bytes = bytes(25)
         self._prev_boss_defeated_flags: bytes = bytes(2)
+        self._prev_colour_coin_block_flags: bytes = bytes(25)
+        self._prev_door_sign_flags: bytes = bytes(DOOR_FLAG_BYTES)
         self._prev_opened_chests: bytes = bytes(13)
         self._prev_shop_slots_bought: bytes = bytes(2)
         self._prev_shop_mode: int = 0        # last-seen wShopMode
@@ -312,10 +343,17 @@ class WL3Client(BizHawkClient):
         # apply (idempotent); ONLY the msg banner is skipped. Root fix for
         # the /skip workaround. `None` until first SRAM read completes.
         self._msg_shown_baseline: "int | None" = None
+        self._msg_shown_requested: Optional[str] = None  # data storage key asked for (wl3_msg_shown_<team>_<slot>)
+        self._msg_shown_reply_ready: bool = False        # the server answered that Get
+        self._msg_shown_reply: "int | None" = None       # its value; None = nothing stored yet
         self._cached_received:  set  = set()   # AP IDs received; kept between disconnects
         self._prog_counts:      dict = {}       # ap_id → count received (for progressive tiers)
         self._combined_unlocks: bool = False
         self._seeded_from_wram: bool = False    # True after wOpenedChests read into _checked_locs
+        self._rom_ow_msgs: Optional[bool] = None      # this ROM shows overworld messages itself (APOverworldMsgs)
+        self._rom_ok_for_seed: Optional[str] = None  # _room_seed(ctx) of the room this ROM was checked against
+        self._token_login_pending: bool = False       # set_auth sent the ROM's token; no answer seen yet
+        self._hinted_address: Optional[str] = None    # server address the "port may have changed" hint was shown for
         self._goal_sent:        bool = False    # True after CLIENT_GOAL sent to server
         self._cmd_registered:   bool = False    # True after /levels command registered
         self._levels_shown:     bool = False    # True after auto-print on first connect
@@ -379,6 +417,11 @@ class WL3Client(BizHawkClient):
         self._shown_hints:     set  = set()    # (item_id, loc_id, finder_slot) tuples we've already
                                                 # surfaced in-game (PrintJSON Hint dedup, survives single
                                                 # session — resets on reconnect)
+        self._shown_sent_locs: set  = set()    # loc_ids we fired a local "_show_sent_msg" for this
+                                                # session — used to gate the item-receive duplicate-msg
+                                                # suppressor. Only locs in this set are considered
+                                                # "already shown", so /send_location on an un-opened
+                                                # loc still fires the item-receive msg.
         # --- DeathLink ---
         self._death_link_enabled: bool = False  # True when slot_data["death_link"] is on
         self._death_link_tag_sent: bool = False # True after we've added "DeathLink" to ctx.tags
@@ -396,6 +439,15 @@ class WL3Client(BizHawkClient):
         # trackers can SetNotify on that key to auto-tab as the player
         # enters/leaves levels.
         self._last_published_level: int = -2   # sentinel so first poll always sends
+        # Wario's position for the tracker's marker, as last published under
+        # f"wl3_position_{slot}": (level, x, y), None before the first; and when
+        self._last_published_pos = None
+        self._position_task = None              # _position_loop, started by game_watcher
+        # "default", "room" or "off", typed by the player (/defaulttracking...);
+        # None: what the YAML's map_tracking says
+        self._position_mode: Optional[str] = None
+        self._last_published_room = None        # (level, room on the map) of _last_published_pos
+        self._last_published_bosses = None     # boss names last published (None: nothing yet)
 
     # ------------------------------------------------------------------
     # on_package — server-pushed packets (DeathLink Bounced, etc.)
@@ -410,7 +462,16 @@ class WL3Client(BizHawkClient):
         - PrintJSON Hint: surface a hint in-game whenever a hint involving us
           is created (either an item going to us, or one of our items being
           revealed to someone else). Deduped via self._shown_hints so server
-          re-broadcasts on reconnect don't spam the player."""
+          re-broadcasts on reconnect don't spam the player.
+        - Retrieved: the stored "banners already shown" counter (game_watcher
+          asks for it once per connection's slot)."""
+        if cmd == "Retrieved":
+            keys = args.get("keys") or {}
+            if self._msg_shown_requested in keys:
+                value = keys[self._msg_shown_requested]
+                self._msg_shown_reply = value if isinstance(value, int) else None
+                self._msg_shown_reply_ready = True
+            return
         if cmd == "Bounced":
             tags = args.get("tags", []) or []
             if "DeathLink" not in tags:
@@ -513,10 +574,109 @@ class WL3Client(BizHawkClient):
         if "WARIO" not in rom_title:
             return False
 
-        ctx.game            = self.game
+        # A ROM was (re)loaded: forget what the last one's save had collected.
+        self._seeded_from_wram = False
+        self._checked_locs = set()
+        self._rom_ok_for_seed = None
+        self._msg_shown_baseline = None     # ... and ask the room again how far its banners got
+        self._msg_shown_requested = None
+        self._rom_ow_msgs = None
+
+        ctx.game          = self.game
         ctx.items_handling  = 0b111   # receive all items (own world + multiworld)
         ctx.want_slot_data  = True
         ctx.watcher_timeout = 0.125   # poll ~8x per second
+        return True
+
+    async def set_auth(self, ctx: "BizHawkClientContext") -> None:
+        """Log in with the ROM's own token instead of a typed slot name.
+
+        The room only knows the token of the ROM generated for it (apworld
+        modify_multidata), so a ROM from another seed is refused by the
+        server even with the same slot name. A ROM patched before the token
+        existed has only the bank's $ff fill there: for those the client
+        asks for the slot name, as it always did."""
+        try:
+            token = bytes((await read(ctx.bizhawk_ctx, [(ADDR_AUTH_TOKEN_ROM, 16, "ROM")]))[0])
+        except RequestFailedError:
+            return
+        if token in (bytes(16), b"\xff" * 16):
+            return
+        ctx.auth = base64.b64encode(token).decode("ascii")
+        self._token_login_pending = True
+
+    def _hint_if_connect_failed(self, ctx: "BizHawkClientContext") -> None:
+        """Say why a connection most likely failed, once per address: a room's
+        port changes when the room restarts, so an address stored in a patch
+        file (or typed from memory) goes stale. The standard client shows the
+        failure itself; this adds what to do about it."""
+        if ctx.server is not None:
+            if ctx.slot is not None:            # logged in: all is well
+                self._token_login_pending = False
+                self._hinted_address = None
+            return
+        address = ctx.server_address
+        if self._token_login_pending:
+            # Something answered at that address but didn't know this ROM.
+            self._token_login_pending = False
+            self._hinted_address = address
+            logger.error(f"[WL3] This ROM was not recognized by the room at {address}. "
+                         "Please check that the port number and the ROM are correct.")
+        elif (address and address != self._hinted_address and ctx.server_task is None
+              and not getattr(ctx, "disconnected_intentionally", False)):
+            # Nothing answered at that address at all.
+            self._hinted_address = address
+            logger.error(f"[WL3] Could not reach the room at {address}. "
+                         "Please ensure you have the correct patched ROM and port number.")
+
+    async def _rom_shows_overworld_msgs(self, ctx: "BizHawkClientContext") -> bool:
+        """The ROM has the message box and handles the overworld itself
+        (APOverworldMsgs = 1; older ROMs have the bank's $ff fill there)."""
+        if self._rom_ow_msgs is None:
+            try:
+                flag = (await read(ctx.bizhawk_ctx, [(ADDR_OVERWORLD_MSGS_ROM, 1, "ROM")]))[0][0]
+            except RequestFailedError:
+                return False
+            self._rom_ow_msgs = flag == 1
+        return self._rom_ow_msgs
+
+    @staticmethod
+    def _room_seed(ctx: "BizHawkClientContext") -> str:
+        """The connected room's seed name ("" when it gave none). The BizHawk
+        context keeps it in server_seed_name; ctx.seed_name stays None there
+        (found 2026-11-29: comparing with it made the ROM check run again on
+        every poll, and kept the position loop from ever sending)."""
+        return getattr(ctx, "server_seed_name", None) or ctx.seed_name or ""
+
+    async def _rom_belongs_to_room(self, ctx: "BizHawkClientContext") -> bool:
+        """True once the loaded ROM is known to be the one generated for the
+        connected room and slot. False: not known yet, or it is the wrong ROM
+        (then the client has been disconnected) - the caller must do nothing.
+
+        set_auth only protects a login made with the ROM's token. A typed
+        slot name still gets a ROM with no token (patched before tokens
+        existed) or with another seed's token into the room, so compare the
+        ROM's token with the one the room sends in slot_data["auth"]. A room
+        generated before tokens existed sends none: nothing to compare."""
+        if self._rom_ok_for_seed is not None and self._rom_ok_for_seed == self._room_seed(ctx):
+            return True
+        if ctx.slot_data is None:
+            return False                    # not arrived yet
+        expected = ctx.slot_data.get("auth")
+        if expected:
+            try:
+                token = bytes((await read(ctx.bizhawk_ctx, [(ADDR_AUTH_TOKEN_ROM, 16, "ROM")]))[0])
+            except RequestFailedError:
+                return False                # retry next poll
+            if base64.b64encode(token).decode("ascii") != expected:
+                logger.error("[WL3] This ROM was not generated for this room. Nothing was sent. "
+                             "Load the ROM patched from this room's file, or connect to the room "
+                             "this ROM belongs to.")
+                ctx.auth = None
+                self._hinted_address = ctx.server_address   # already explained: no port hint on top
+                await ctx.disconnect()
+                return False
+        self._rom_ok_for_seed = self._room_seed(ctx)
         return True
 
     # ------------------------------------------------------------------
@@ -534,7 +694,16 @@ class WL3Client(BizHawkClient):
         # GATE ON SERVER CONNECTION: if we're not connected to AP, the client
         # can't show pickup msgs (no ctx.item_names to look up), so let the
         # ROM handle its own offline msgs instead of silencing both sides.
+        self._hint_if_connect_failed(ctx)
+        if self._position_task is None or self._position_task.done():
+            import asyncio
+            self._position_task = asyncio.create_task(self._position_loop(ctx), name="WL3 position")
+        if ctx.slot is None and self._msg_shown_baseline is None:
+            self._msg_shown_requested = None    # connection lost before the counter arrived: ask again
         if ctx.server is not None and ctx.slot is not None:
+            # Wrong ROM for this room: touch nothing, send nothing.
+            if not await self._rom_belongs_to_room(ctx):
+                return
             try:
                 await write(ctx.bizhawk_ctx, [
                     (ADDR_CLIENT_HEARTBEAT_WRAM, bytes([240]), "WRAM"),
@@ -726,6 +895,98 @@ class WL3Client(BizHawkClient):
         except RequestFailedError:
             pass
 
+        # ---- Detect coin-block pickups: new bits set in wColourCoinBlockFlags ----
+        # 25 bytes, one byte per level, 8 bits each = up to 8 "always colour
+        # coin" blocks per level (44 real across all levels; unused bits
+        # never get set since FindColourCoinBlockIdx only matches real
+        # table entries). Set by ObjInteraction_ColourCoin on pickup.
+        # Gated on slot_data["coin_blocksanity"] so old seeds without the
+        # option don't send unknown-location checks.
+        if bool((ctx.slot_data or {}).get("coin_blocksanity", False)):
+            try:
+                ccb_raw = (await read(ctx.bizhawk_ctx,
+                    [(ADDR_COLOUR_COIN_BLOCK_FLAGS_WRAM, 25, "WRAM")]))[0]
+                for byte_idx in range(25):
+                    new_bits = (~self._prev_colour_coin_block_flags[byte_idx]) & ccb_raw[byte_idx]
+                    if new_bits == 0:
+                        continue
+                    for bit in range(COIN_BLOCK_SLOTS_PER_LEVEL):
+                        if new_bits & (1 << bit):
+                            loc_id = COIN_BLOCK_BASE_LOC_ID + byte_idx * COIN_BLOCK_SLOTS_PER_LEVEL + bit
+                            if loc_id not in self._checked_locs:
+                                self._checked_locs.add(loc_id)
+                                self._recent_check_times[loc_id] = time.time()
+                                logger.debug(f"[WL3] Coin block pickup — L{byte_idx+1} "
+                                             f"#{bit+1} -> AP loc {loc_id}")
+                                # Offline-friendly grant — same pattern as
+                                # shop purchases: apply the item NOW from
+                                # _loc_items so the player gets it even if
+                                # the AP server is unreachable. Only grants
+                                # OWN-world items; foreign items wait for
+                                # the server round-trip. _grant_item is
+                                # idempotent so the server's eventual echo
+                                # is a no-op.
+                                info = self._loc_items.get(loc_id) if self._loc_items else None
+                                if info and info.get("player") == ctx.slot:
+                                    ap_id = info.get("ap_id")
+                                    if ap_id is not None:
+                                        try:
+                                            await self._grant_item(ctx, ap_id, silent=False)
+                                            self._cached_received.add(ap_id)
+                                        except Exception:
+                                            logger.exception(
+                                                f"[WL3] Offline coin-block grant failed "
+                                                f"loc={loc_id} ap_id={ap_id}"
+                                            )
+                                await self._show_sent_msg(ctx, loc_id)
+                self._prev_colour_coin_block_flags = bytes(ccb_raw)
+            except RequestFailedError:
+                pass
+
+        # ---- Detect door signposts read: new bits set in wDoorSignFlags ----
+        # One bit per door index (BlockFunc_ReadSign). Gated on
+        # slot_data["door_signs"] so older seeds don't send unknown checks.
+        # Own-world items are granted right away, as for coin blocks.
+        if bool((ctx.slot_data or {}).get("door_signs", False)):
+            try:
+                ds_raw = (await read(ctx.bizhawk_ctx,
+                    [(ADDR_DOOR_SIGN_FLAGS_WRAM, DOOR_FLAG_BYTES, "WRAM")]))[0]
+                for byte_idx in range(DOOR_FLAG_BYTES):
+                    new_bits = (~self._prev_door_sign_flags[byte_idx]) & ds_raw[byte_idx]
+                    for bit in range(8):
+                        if not new_bits & (1 << bit):
+                            continue
+                        loc_id = DOOR_SIGN_BASE_LOC_ID + byte_idx * 8 + bit
+                        if loc_id in self._checked_locs:
+                            continue
+                        self._checked_locs.add(loc_id)
+                        self._recent_check_times[loc_id] = time.time()
+                        logger.debug(f"[WL3] Door sign read — door {byte_idx * 8 + bit} -> AP loc {loc_id}")
+                        info = self._loc_items.get(loc_id) if self._loc_items else None
+                        if info and info.get("player") == ctx.slot:
+                            ap_id = info.get("ap_id")
+                            if ap_id is not None:
+                                try:
+                                    await self._grant_item(ctx, ap_id, silent=False)
+                                    self._cached_received.add(ap_id)
+                                except Exception:
+                                    logger.exception(
+                                        f"[WL3] Offline door-sign grant failed "
+                                        f"loc={loc_id} ap_id={ap_id}")
+                                # The icon above Wario still shows, once the
+                                # message box closes (the level is frozen
+                                # until then, popup timer included).
+                                popup_tid = self._resolve_popup_tid(ap_id)
+                                if popup_tid >= 0:
+                                    self._enqueue_item_popup(popup_tid)
+                        # No in-game msg: the sign's own message box already
+                        # told the player. Recording the loc also keeps the
+                        # server's echo of the item from showing one.
+                        self._shown_sent_locs.add(loc_id)
+                self._prev_door_sign_flags = bytes(ds_raw)
+            except RequestFailedError:
+                pass
+
         # ---- Detect boss defeats: new bits set in wBossDefeatedFlags ----
         # 2 bytes, 10 bits total (one per boss). ROM SetBossDefeatedBit is
         # called from each boss's defeat handler; idempotent per bit. The
@@ -777,6 +1038,25 @@ class WL3Client(BizHawkClient):
                                 self._checked_locs.add(loc_id)
                                 self._recent_check_times[loc_id] = time.time()
                                 logger.debug(f"[WL3] Shop purchase — slot {slot_idx+1} -> AP loc {loc_id}")
+                                # Offline-friendly grant: apply the item NOW
+                                # from _loc_items (populated at connect from
+                                # slot_data) so the player gets what they
+                                # bought even if the AP server is unreachable.
+                                # Only grants OWN-world items; foreign items
+                                # still wait for the server round-trip when
+                                # it reconnects. _grant_item is idempotent so
+                                # the server's eventual item echo is a no-op.
+                                info = self._loc_items.get(loc_id) if self._loc_items else None
+                                if info and info.get("player") == ctx.slot:
+                                    ap_id = info.get("ap_id")
+                                    if ap_id is not None:
+                                        try:
+                                            await self._grant_item(ctx, ap_id, silent=False)
+                                            self._cached_received.add(ap_id)
+                                        except Exception:
+                                            logger.exception(
+                                                f"[WL3] Offline shop grant failed slot={slot_idx} ap_id={ap_id}"
+                                            )
                                 await self._show_sent_msg(ctx, loc_id)
                                 await self._trigger_item_popup(ctx, loc_id)
                 self._prev_shop_slots_bought = bytes(ss_raw)
@@ -891,6 +1171,10 @@ class WL3Client(BizHawkClient):
             #     tuple(a for a in args if isinstance(a, str)))
             ctx.command_processor.commands["vanillaenemies"] = lambda *_: self._vanillaenemies_command()
             ctx.command_processor.commands["where"] = lambda *_: self._where_command(ctx)
+            ctx.command_processor.commands["defaulttracking"] = lambda *_: self._tracking_command("default")
+            ctx.command_processor.commands["roomtracking"] = lambda *_: self._tracking_command("room")
+            ctx.command_processor.commands["notracking"] = lambda *_: self._tracking_command("off")
+            ctx.command_processor.commands["ccb"] = lambda *_: self._ccb_debug_command(ctx)
             ctx.command_processor.commands["enemizerlog"] = lambda *_: self._enemizerlog_command(ctx)
             # ctx.command_processor.commands["dbgtreasures"] = lambda *args: self._dbgtreasures_command(
             #     ctx, tuple(a for a in args if isinstance(a, str)))
@@ -931,6 +1215,22 @@ class WL3Client(BizHawkClient):
                         if ss_raw[slot_idx >> 3] & (1 << (slot_idx & 7)):
                             self._checked_locs.add(SHOP_BASE_LOC_ID + slot_idx)
                     self._prev_shop_slots_bought = bytes(ss_raw)
+                if bool((ctx.slot_data or {}).get("coin_blocksanity", False)):
+                    ccb_raw = (await read(ctx.bizhawk_ctx,
+                        [(ADDR_COLOUR_COIN_BLOCK_FLAGS_WRAM, 25, "WRAM")]))[0]
+                    for byte_idx in range(25):
+                        for bit in range(COIN_BLOCK_SLOTS_PER_LEVEL):
+                            if ccb_raw[byte_idx] & (1 << bit):
+                                self._checked_locs.add(
+                                    COIN_BLOCK_BASE_LOC_ID + byte_idx * COIN_BLOCK_SLOTS_PER_LEVEL + bit)
+                    self._prev_colour_coin_block_flags = bytes(ccb_raw)
+                if bool((ctx.slot_data or {}).get("door_signs", False)):
+                    ds_raw = (await read(ctx.bizhawk_ctx,
+                        [(ADDR_DOOR_SIGN_FLAGS_WRAM, DOOR_FLAG_BYTES, "WRAM")]))[0]
+                    for door_idx in range(DOOR_FLAG_BYTES * 8):
+                        if ds_raw[door_idx >> 3] & (1 << (door_idx & 7)):
+                            self._checked_locs.add(DOOR_SIGN_BASE_LOC_ID + door_idx)
+                    self._prev_door_sign_flags = bytes(ds_raw)
                 self._seeded_from_wram = True
                 logger.debug(f"[WL3] Seeded {len(self._checked_locs)} offline checks from wOpenedChests + wCoinFlags")
                 self._levels_shown = False  # trigger auto-print after items are processed
@@ -1028,13 +1328,37 @@ class WL3Client(BizHawkClient):
         # (bits/traps still apply — this is msg-only). Written back below as
         # items are processed. Reads that fail (e.g. SRAM not yet ready) leave
         # baseline at 0 for this tick; retried next tick.
-        if self._msg_shown_baseline is None:
-            try:
-                sram = (await read(ctx.bizhawk_ctx,
-                    [(ADDR_MSG_SHOWN_INDEX_SRAM, 2, "SRAM")]))[0]
-                self._msg_shown_baseline = sram[0] | (sram[1] << 8)
-            except RequestFailedError:
-                pass
+        #
+        # 2026-11-24: the counter now lives on the SERVER (data storage key
+        # wl3_msg_shown_<team>_<slot>), because the index counts the room's
+        # item list and the save file is the wrong place for it: loading a
+        # savestate rewinds SRAM (and the old code never wrote the right
+        # value back, so the next session replayed every banner since that
+        # savestate), an unflushed SaveRAM loses it, and a new save starts
+        # with junk in it. SRAM is now only read, once, for a game that was
+        # already under way when this changed (nothing stored yet), and only
+        # believed if it isn't ahead of the room's item list.
+        # Until the server has answered, no items are handled (a tick or two).
+        if self._msg_shown_baseline is None and ctx.slot is not None:
+            key = f"wl3_msg_shown_{ctx.team}_{ctx.slot}"
+            if self._msg_shown_requested != key:
+                self._msg_shown_requested = key
+                self._msg_shown_reply_ready = False
+                try:
+                    await ctx.send_msgs([{"cmd": "Get", "keys": [key]}])
+                except Exception:
+                    self._msg_shown_requested = None    # ask again next tick
+            elif self._msg_shown_reply_ready:
+                if self._msg_shown_reply is not None:
+                    self._msg_shown_baseline = self._msg_shown_reply
+                else:
+                    try:
+                        sram = (await read(ctx.bizhawk_ctx,
+                            [(ADDR_MSG_SHOWN_INDEX_SRAM, 2, "SRAM")]))[0]
+                        old = sram[0] | (sram[1] << 8)
+                        self._msg_shown_baseline = old if old <= len(ctx.items_received) else 0
+                    except RequestFailedError:
+                        pass                            # retry next tick
 
         # ---- Grant any newly received items ----
         # `_caught_up` is False on the first call after a (re)connect — items
@@ -1044,7 +1368,8 @@ class WL3Client(BizHawkClient):
         # already shown in a previous session).
         catch_up_boundary = len(ctx.items_received) if not self._caught_up else self._items_handled
 
-        while self._items_handled < len(ctx.items_received):
+        items_ready = self._msg_shown_baseline is not None
+        while items_ready and self._items_handled < len(ctx.items_received):
             is_catch_up = self._items_handled < catch_up_boundary
             net_item = ctx.items_received[self._items_handled]
             ap_id = net_item.item
@@ -1098,21 +1423,22 @@ class WL3Client(BizHawkClient):
                     if popup_tid < 0:
                         popup_tid = None
                     sender = net_item.player
-                    # OWN-item receipt suppression: for any own item from a
-                    # real check (loc > 0), the chest/key/boss-detection
-                    # path already fired a msg. Skip the msg here to avoid
-                    # a duplicate. IMPORTANT: skip only the msg, not the
-                    # loop iteration — the outer `self._items_handled += 1`
+                    # OWN-item receipt suppression: for an own item that we
+                    # actually scraped locally this session (opened the chest,
+                    # grabbed the coin, etc.), _show_sent_msg already fired
+                    # the msg and recorded the loc in _shown_sent_locs. Skip
+                    # the duplicate here. For own items the server pushed
+                    # WITHOUT a local scrape (/send_location, /getitem,
+                    # starting inventory, hint reward, !release — all have
+                    # loc <= 0 OR loc > 0 but not in the set), fall through
+                    # so the msg DOES fire. IMPORTANT: skip only the msg,
+                    # not the loop iteration — `self._items_handled += 1`
                     # runs after this try, so a `continue` would hang the
-                    # loop on the same item forever (and starve later items
-                    # like transformations).
-                    #
-                    # Starting-inventory items come with loc <= 0 and still
-                    # fire the msg here. !release re-deliveries of own items
-                    # go silent — acceptable since !release is a deliberate
-                    # user command.
+                    # loop on the same item forever.
+                    loc = getattr(net_item, "location", 0)
                     skip_msg = (sender == ctx.slot
-                                and getattr(net_item, "location", 0) > 0)
+                                and loc > 0
+                                and loc in self._shown_sent_locs)
                     # 2026-08-27 — persistent already-shown gate. If this
                     # item's index sits below sMsgShownIndex (from SRAM),
                     # we already showed its msg in a prior session. Skip
@@ -1131,22 +1457,24 @@ class WL3Client(BizHawkClient):
                 pass
             self._items_handled += 1
 
-        # ---- Persist high-water mark to SRAM so future reconnects skip
-        # ---- the msg banner for items we've already shown this session.
+        # ---- Persist the high-water mark on the server so future sessions
+        # ---- skip the msg banner for items already shown ("max": it can
+        # ---- only ever go up, whatever order writes arrive in).
         if (self._msg_shown_baseline is not None
                 and self._items_handled > self._msg_shown_baseline):
-            self._msg_shown_baseline = self._items_handled
             try:
-                await write(ctx.bizhawk_ctx, [(
-                    ADDR_MSG_SHOWN_INDEX_SRAM,
-                    bytes([self._items_handled & 0xFF,
-                           (self._items_handled >> 8) & 0xFF]),
-                    "SRAM",
-                )])
-            except RequestFailedError:
-                pass
+                await ctx.send_msgs([{
+                    "cmd": "Set",
+                    "key": self._msg_shown_requested,
+                    "default": 0,
+                    "want_reply": False,
+                    "operations": [{"operation": "max", "value": self._items_handled}],
+                }])
+                self._msg_shown_baseline = self._items_handled
+            except Exception:
+                pass                                    # retry next tick
 
-        if not self._caught_up:
+        if items_ready and not self._caught_up:
             self._caught_up = True
 
         # Keep cache in sync with full server list
@@ -1196,6 +1524,9 @@ class WL3Client(BizHawkClient):
         # ---- Update opened-chest bitmask in WRAM ----
         await self._update_opened_chests(ctx)
 
+        # ---- Same for keys, coins, coin blocks, door signs and shop slots ----
+        await self._update_collected_flags(ctx)
+
         # ---- Re-sync transform unlock bits ----
         # WRAM gets cleared when the player goes to title and reloads, wiping
         # wTransformUnlocks/2. Rebuild the bits from cached_received every tick
@@ -1204,6 +1535,7 @@ class WL3Client(BizHawkClient):
 
         # ---- Tracker autotabbing: publish current level to DataStorage ----
         await self._publish_current_level(ctx)
+        await self._publish_bosses_beaten(ctx)
 
     # ------------------------------------------------------------------
     # Item granting helpers
@@ -1264,6 +1596,17 @@ class WL3Client(BizHawkClient):
             tid = ap_id - BASE_ITEM_ID
             logger.debug(f"[WL3] Item AP {ap_id} → treasure 0x{tid:02X}")
             await self._apply_treasure(ctx, tid)
+        elif ROOM_KEY_BASE_ITEM_ID <= ap_id < ROOM_KEY_BASE_ITEM_ID + 136:
+            # Door keys ("N1 - Door A Key" etc.) — set the door's bit in
+            # wDoorKeyFlags. The ROM also sets it on physical pickup; this
+            # covers delivery from anywhere else.
+            door_idx = ap_id - ROOM_KEY_BASE_ITEM_ID
+            addr = ADDR_DOOR_KEY_FLAGS_WRAM + (door_idx >> 3)
+            cur = (await read(ctx.bizhawk_ctx, [(addr, 1, "WRAM")]))[0][0]
+            new = cur | (1 << (door_idx & 7))
+            if new != cur:
+                await write(ctx.bizhawk_ctx, [(addr, bytes([new]), "WRAM")])
+            logger.debug(f"[WL3] Door key AP {ap_id} → wDoorKeyFlags door {door_idx}")
         elif KEY_BASE_ITEM_ID <= ap_id < KEY_BASE_ITEM_ID + 100:
             key_index = ap_id - KEY_BASE_ITEM_ID
             owlevel_minus1 = key_index >> 2   # // 4
@@ -1287,15 +1630,18 @@ class WL3Client(BizHawkClient):
                 pass
 
     @staticmethod
-    def _encode_msg(text: str) -> bytes:
+    def _encode_msg(text: str, punctuation: bool = False) -> bytes:
         """Convert a string to glyph indices for the OAM-sprite message
         renderer. MsgAssignAndLoad in ROM allocates VRAM slots dynamically
-        per unique glyph — the ROM buffer holds indices (0..38), not tile
-        IDs. Layout matches MsgFontTiles order:
-            A..Z = 0..25, 0..9 = 26..35, space = 36, '-' = 37, '&' = 38.
-        Unknown chars render as space (36). Empty cells use $FF."""
+        per unique glyph — the ROM buffer holds indices, not tile IDs.
+        Layout matches MsgFontTiles order:
+            A..Z = 0..25, 0..9 = 26..35, space = 36, '-' = 37, '&' = 38,
+            '.' = 39, apostrophe = 40.
+        The last two only with `punctuation` (a ROM with the message box:
+        it shows a glyph it doesn't have as a space; older ROMs don't
+        check). Unknown chars render as space (36)."""
         out = bytearray()
-        for ch in text.upper()[:60]:
+        for ch in text.upper()[:90]:
             if 'A' <= ch <= 'Z':
                 out.append(ord(ch) - ord('A'))
             elif '0' <= ch <= '9':
@@ -1304,6 +1650,10 @@ class WL3Client(BizHawkClient):
                 out.append(37)
             elif ch == '&':
                 out.append(38)
+            elif ch == '.' and punctuation:
+                out.append(39)
+            elif ch in "'’‘`" and punctuation:
+                out.append(40)
             else:
                 out.append(36)
         return bytes(out)
@@ -1322,6 +1672,12 @@ class WL3Client(BizHawkClient):
             return  # msgs off
         info = self._loc_items[loc_id]
         item_name = info["item"]
+        # Record that we fired a msg for this loc so the item-receive
+        # path knows to skip its own duplicate when the server echoes
+        # the item back. /send_location on an un-opened loc never
+        # reaches this function, so its loc stays OUT of the set and
+        # the item-receive msg DOES fire.
+        self._shown_sent_locs.add(loc_id)
         if info["player"] == ctx.slot:
             await self._show_msg(ctx, item_name)
             return
@@ -1346,8 +1702,8 @@ class WL3Client(BizHawkClient):
         data = ITEM_TABLE.get(info["item"])
         if data is not None:
             first_tid = data.tier_ids[0] if data.tier_ids else None
-            if isinstance(first_tid, int) and 0 <= first_tid <= 0x65:
-                tid = first_tid
+            if isinstance(first_tid, int) and (0 <= first_tid <= 0x65 or first_tid == 0x74):
+                tid = first_tid   # a treasure, or the door key icon
         self._enqueue_item_popup(tid)
 
     def _trigger_item_popup_for_received(self, ap_id: int) -> None:
@@ -1377,8 +1733,8 @@ class WL3Client(BizHawkClient):
     }
     _KEY_AP_ID_MIN  = 7_770_300      # KEY_BASE_ITEM_ID
     _KEY_AP_ID_MAX  = 7_770_399      # 100 keys (25 levels × 4 colors)
-    _KEYRING_AP_ID_MIN = 7_770_700   # KEYRING_BASE_ITEM_ID
-    _KEYRING_AP_ID_MAX = 7_770_724   # 25 keyrings
+    _KEYRING_AP_ID_MIN = 7_770_800   # KEYRING_BASE_ITEM_ID
+    _KEYRING_AP_ID_MAX = 7_770_824   # 25 keyrings
 
     def _resolve_popup_tid(self, ap_id: int) -> int:
         """Map an AP item id → TreasureGfx index for the popup sprite.
@@ -1411,6 +1767,9 @@ class WL3Client(BizHawkClient):
         # so it's accurate here.
         if self._KEYRING_AP_ID_MIN <= ap_id <= self._KEYRING_AP_ID_MAX:
             return 0x66
+        # Door keys — the locked door's handle (TreasureDoorKeyGfx).
+        if ROOM_KEY_BASE_ITEM_ID <= ap_id < ROOM_KEY_BASE_ITEM_ID + 136:
+            return 0x74
         # Regular treasure / combined item — tier_ids[0] IS the display tid.
         data = ID_TO_ITEM.get(ap_id)
         if data and data.tier_ids:
@@ -1904,8 +2263,13 @@ class WL3Client(BizHawkClient):
                 w_wgid  = results[3][0]
                 w_slot  = results[4][0]
                 w_dir   = results[5][0]
-                y = pos[0] | (pos[1] << 8)
-                x = pos[2] | (pos[3] << 8)
+                # wWarioYPos/wWarioXPos are stored HIGH byte first (see
+                # update_pos_y/update_pos_x in src/macros/pos.asm — they
+                # copy hYPosHi/hXPosHi into +0, hYPosLo/hXPosLo into +1).
+                # Previously unpacked as little-endian here, which silently
+                # produced garbage values (e.g. y=61441 instead of ~496).
+                y = (pos[0] << 8) | pos[1]
+                x = (pos[2] << 8) | pos[3]
                 owlevel = (w_level >> 3) + 1
                 variant = w_level & 0x07
                 name    = LEVEL_NAMES.get(owlevel, "(unknown)")
@@ -1916,6 +2280,62 @@ class WL3Client(BizHawkClient):
                             f"x=${x:04x} y=${y:04x}")
             except Exception as e:
                 logger.warning(f"[WL3] /where read failed: {e}")
+        import asyncio
+        asyncio.create_task(_do())
+
+    def _ccb_debug_command(self, ctx: "BizHawkClientContext") -> None:
+        """/ccb — debug readout for coin_blocksanity. Dumps
+        wColourCoinBlockFlags (25 bytes, bit per idx per level) plus the
+        current Wario position, so breaking one of the 44 tracked blocks
+        and running /ccb confirms: (1) the block's idx resolved correctly
+        (FindColourCoinBlockIdx's position-extraction math), and (2) the
+        flag bit actually got set on pickup. Cross-check x>>4, y>>4
+        (block-grid coords) against the broken block's known (abs_x,
+        abs_y) from color_coin_positions.py. The real send/grant path
+        (separate from this readout) is the "Detect coin-block pickups"
+        block above, gated on slot_data["coin_blocksanity"]."""
+        async def _do():
+            try:
+                wram_results = await read(ctx.bizhawk_ctx, [
+                    (ADDR_COLOUR_COIN_BLOCK_FLAGS_WRAM, 25, "WRAM"),
+                    (ADDR_OBJ_TABLE_WRAM, OBJ_STRIDE * NUM_OBJECT_SLOTS, "WRAM"),
+                ])
+                sysbus_results = await read(ctx.bizhawk_ctx, [
+                    (ADDR_LEVEL,     1, "System Bus"),
+                    (ADDR_WARIO_POS, 4, "System Bus"),
+                ])
+                flags = wram_results[0]
+                obj_table = wram_results[1]
+                w_level = sysbus_results[0][0]
+                pos = sysbus_results[1]
+                # wWarioYPos/wWarioXPos are HIGH byte first — see the fix
+                # note on the same unpacking in _where_command above.
+                y = (pos[0] << 8) | pos[1]
+                x = (pos[2] << 8) | pos[3]
+                owlevel = (w_level >> 3) + 1
+                block_x = x >> 4
+                block_y = y >> 4
+                set_levels = [(i + 1, f"{b:08b}") for i, b in enumerate(flags) if b != 0]
+                logger.info(
+                    f"[WL3 ccb] current: owlevel={owlevel} wario_px=({x},{y}) "
+                    f"block_grid=({block_x},{block_y})"
+                )
+                if set_levels:
+                    for lvl, bits in set_levels:
+                        logger.info(f"[WL3 ccb]   owlevel {lvl}: bits={bits}")
+                else:
+                    logger.info("[WL3 ccb]   no bits set yet in any level")
+                for slot in range(NUM_OBJECT_SLOTS):
+                    base = slot * OBJ_STRIDE
+                    oflags = obj_table[base]
+                    itype = obj_table[base + 8]
+                    if oflags != 0 or itype != 0:
+                        logger.info(
+                            f"[WL3 ccb]   obj slot {slot}: flags=0x{oflags:02x} "
+                            f"interaction_type=0x{itype:02x}"
+                        )
+            except Exception as e:
+                logger.warning(f"[WL3] /ccb read failed: {e}")
         import asyncio
         asyncio.create_task(_do())
 
@@ -2242,98 +2662,18 @@ class WL3Client(BizHawkClient):
             keys_str = " | ".join(f"{COLOR_NAMES[c]} Key" for c in range(4) if c in level_keys[level])
             logger.info(f"  {prefix} {keys_str}")
 
-    # ROM's MsgSlotPool holds 14 glyph pairs (11 safe + 3 popup-icon
-    # overflow; sparkle tiles are NOT safe because they render for
-    # keysanity/coinsanity glows continuously in-level). Messages with
-    # more than 14 unique renderable glyphs get paginated so no letters
-    # truncate.
-    _MSG_MAX_UNIQUE = 14
-    _MSG_RENDERABLE = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -&")
-
-    @classmethod
-    def _paginate_msg(cls, text: str) -> list:
-        """Return a list of pages, each with ≤11 unique renderable glyphs.
-
-        Safe by construction: single pass over words, no mutation of
-        `text`, no unbounded loops. Words that individually exceed 11
-        unique glyphs are hard-truncated (rare — most AP item words fit).
-        Any exception is caught by the caller (_show_msg) which falls
-        back to a single-page append.
-        """
-        if not text or not isinstance(text, str):
-            return [text]
-        # Fast path: fits already.
-        uniq_all = 0
-        seen = set()
-        for c in text.upper():
-            if c in cls._MSG_RENDERABLE and c not in seen:
-                seen.add(c)
-                uniq_all += 1
-                if uniq_all > cls._MSG_MAX_UNIQUE:
-                    break
-        if uniq_all <= cls._MSG_MAX_UNIQUE:
-            return [text]
-
-        pages = []
-        cur_words = []
-        cur_uniq = set()
-        for word in text.split(" "):
-            # Compute what unique glyphs this word would add. When joining
-            # onto an existing page, we insert a space separator — so we
-            # must include ' ' in the merged uniqueness count for pages
-            # with 2+ words.
-            word_uniq = {c for c in word.upper() if c in cls._MSG_RENDERABLE}
-            if cur_words:
-                word_uniq = word_uniq | {" "} if " " in cls._MSG_RENDERABLE else word_uniq
-            merged = cur_uniq | word_uniq
-            if len(merged) <= cls._MSG_MAX_UNIQUE:
-                cur_words.append(word)
-                cur_uniq = merged
-                continue
-            # Word doesn't fit. Flush current page (if any).
-            if cur_words:
-                pages.append(" ".join(cur_words))
-                cur_words = []
-                cur_uniq = set()
-            # Try the word alone in a fresh page.
-            if len(word_uniq) <= cls._MSG_MAX_UNIQUE:
-                cur_words = [word]
-                cur_uniq = set(word_uniq)
-            else:
-                # Word is too wide on its own (rare — long acronym with all
-                # unique chars). Hard-truncate to fit.
-                trunc = []
-                trunc_uniq = set()
-                for ch in word:
-                    cu = ch.upper()
-                    new_uniq = trunc_uniq | ({cu} if cu in cls._MSG_RENDERABLE else set())
-                    if len(new_uniq) > cls._MSG_MAX_UNIQUE:
-                        break
-                    trunc.append(ch)
-                    trunc_uniq = new_uniq
-                if trunc:
-                    pages.append("".join(trunc))
-                # else: skip the word entirely (shouldn't happen with valid input)
-        if cur_words:
-            pages.append(" ".join(cur_words))
-        return pages if pages else [text]
-
     async def _show_msg(self, ctx: "BizHawkClientContext", text: str, tid: int = None) -> None:
         """Queue a message for in-game display. If `tid` is given, the
         matching icon-above-Wario popup fires when this message is
         flushed to ROM — keeping msg text and popup icon in sync.
 
-        Long messages (>11 unique glyphs) are split into pages so the
-        ROM's marquee doesn't truncate letters. `tid` only ties to the
-        first page's popup. On any pagination failure, falls back to a
-        single-append of the original text so we never LOSE the message
-        entirely (worst case: some letters truncate in-game)."""
-        try:
-            pages = self._paginate_msg(text)
-        except Exception:
-            pages = [text]
-        for i, page in enumerate(pages):
-            self._msg_queue.append((page, tid if i == 0 else None))
+        One queue entry per message: the ROM's message box (MsgDrawBox,
+        msg_font_module.asm) runs the text through as a ticker and makes
+        each letter's tile as the letter enters, so a message can have any
+        number of different letters. (Until 2026-11-28 all of a message's
+        letters were loaded up front into 14 tile slots, and longer ones
+        were split into pages here.)"""
+        self._msg_queue.append((text, tid))
 
     async def _flush_msg_queue(self, ctx: "BizHawkClientContext") -> None:
         """Send the next queued message if in-level and previous message is done."""
@@ -2341,8 +2681,12 @@ class WL3Client(BizHawkClient):
         # from the popup-then-msg two-phase pop. Without this second half
         # of the guard, an item whose popup has already fired would never
         # get its msg written until an unrelated new item bumps the queue.
-        if not self._msg_queue and self._msg_pending_after_popup is None:
-            return
+        #
+        # (Not returned on here any more: on the overworld the tidying-up
+        # after a message is done by this function, and it has to happen
+        # after the LAST message too, when the queue is empty. The return
+        # is below, after that.)
+        nothing_to_send = not self._msg_queue and self._msg_pending_after_popup is None
         import time
         try:
             # Must be in level (state 2), past init (substate >= 2), not Temple
@@ -2351,12 +2695,67 @@ class WL3Client(BizHawkClient):
                 (0xC09C, 1, "System Bus"),               # wSubState
                 (ADDR_MSG_ACTIVE_WRAM, 1, "WRAM"),       # wMsgActive
                 (ADDR_ITEM_POPUP_TIMER_WRAM, 1, "WRAM"), # wItemPopupTimer
+                (0xC1A8, 1, "System Bus"),               # wMsgRestorePending (WRAM0)
+                (0xFF97, 1, "System Bus"),               # hMsgStatPhase (HRAM)
             ])
+            restore_pending = state_data[4][0]
+            stat_phase = state_data[5][0]
+            if nothing_to_send and state_data[0][0] != 1:
+                return                      # only the overworld needs the tidying-up
             game_state = state_data[0][0]
             sub_state = state_data[1][0]
             msg_active = state_data[2][0]
             popup_timer = state_data[3][0]
-            if game_state != 2 or sub_state < 2:
+            # Messages are shown in levels (ST_LEVEL=2, past init: sub_state
+            # >= 2) and, with a ROM that can, on the overworld's map screens.
+            # Everything queued anywhere else waits.
+            #
+            # The overworld: every screen change there reloads the sprite
+            # tiles and palettes a message borrows. A ROM with the message
+            # box (2026-11-28; it says so in APOverworldMsgs) gives them back
+            # and takes them again around each change by itself. Older ROMs
+            # showed overworld messages as bits of overworld art, so for
+            # those nothing is sent there (as from 2026-11-24).
+            if game_state == 2:
+                if sub_state < 2:
+                    return
+            elif game_state == 1 and await self._rom_shows_overworld_msgs(ctx):
+                if popup_timer != 0:
+                    # the item popup's timer only counts down in levels, and
+                    # a message doesn't start while it is running
+                    try:
+                        await write(ctx.bizhawk_ctx, [(ADDR_ITEM_POPUP_TIMER_WRAM, bytes([0]), "WRAM")])
+                        popup_timer = 0
+                    except RequestFailedError:
+                        pass
+                # only on a settled map screen: $07 the world map, $0B a map side
+                if nothing_to_send or sub_state not in (0x07, 0x0B):
+                    return
+            elif game_state == 1:
+                # Overworld, older ROM. It ticks the message system here, so
+                # a message that was scrolling when the level was left would
+                # carry on over the overworld's tiles: stop it, and clear
+                # what its end would have left behind (levels do that in
+                # their VBlank; nothing does on the overworld) - the
+                # "restore pending" flag, and the flag that hides the
+                # compass. Also the item popup's timer, which only counts
+                # down in levels.
+                try:
+                    writes = []
+                    if msg_active != 0:
+                        writes.append((ADDR_MSG_ACTIVE_WRAM, bytes([0]), "WRAM"))
+                    if restore_pending != 0:
+                        writes.append((0xC1A8, bytes([0]), "System Bus"))   # wMsgRestorePending (WRAM0)
+                    if stat_phase != 0:
+                        writes.append((0xFF97, bytes([0]), "System Bus"))   # hMsgStatPhase (HRAM)
+                    if popup_timer != 0:
+                        writes.append((ADDR_ITEM_POPUP_TIMER_WRAM, bytes([0]), "WRAM"))
+                    if writes:
+                        await write(ctx.bizhawk_ctx, writes)
+                except RequestFailedError:
+                    pass
+                return
+            else:
                 return
             # Wait for the previous scrolling message to finish before firing
             # the next one — otherwise we'd overwrite wMsgBuffer mid-scroll.
@@ -2375,14 +2774,21 @@ class WL3Client(BizHawkClient):
             now = time.time()
             if hasattr(self, '_last_msg_time') and now - self._last_msg_time < 0.5:
                 return
-            # Suppress messages in Temple: check wOWLevel (bank 2)
-            try:
-                owlevel = (await read(ctx.bizhawk_ctx, [(0x200F, 1, "WRAM")]))[0][0]
-                if owlevel == 0:
-                    return  # Temple — suppress messages
-            except RequestFailedError:
-                pass
+            # Suppress messages in Temple — IN-LEVEL only. On the OW, wOWLevel
+            # == 0 just means the cursor is hovering the Temple node, which
+            # shouldn't block msgs. (The ROM's TickMsgDisplay has its own
+            # Temple suppression via wLevel == THE_TEMPLE for the actual
+            # boss fight.)
+            if game_state == 2:
+                try:
+                    owlevel = (await read(ctx.bizhawk_ctx, [(0x200F, 1, "WRAM")]))[0][0]
+                    if owlevel == 0:
+                        return  # Temple level — suppress messages
+                except RequestFailedError:
+                    pass
         except RequestFailedError:
+            return
+        if nothing_to_send:
             return
 
         # Two-phase pop: if a prior flush enqueued a popup, its msg is
@@ -2401,7 +2807,12 @@ class WL3Client(BizHawkClient):
             # If this msg has a tied popup, fire the popup and stash
             # the msg for the NEXT flush cycle. Icon renders alone
             # (~3s), THEN msg starts scrolling — sequential per item.
-            if popup_tid is not None:
+            # OW: the icon-above-Wario popup doesn't render on the
+            # overworld (that routine is level-only), so skip the
+            # two-phase stashing and just fire the msg immediately.
+            # The icon would otherwise be a silent 3s delay with no
+            # visible output.
+            if popup_tid is not None and game_state != 1:
                 self._enqueue_item_popup(popup_tid)
                 self._msg_pending_after_popup = text
                 return
@@ -2410,7 +2821,7 @@ class WL3Client(BizHawkClient):
         # Scrolling marquee: send the whole message as one flat glyph
         # stream (up to 40 chars). ROM scrolls it across the screen
         # right-to-left. wMsgRows = character count (repurposed).
-        MSG_MAX_CHARS = 40
+        MSG_MAX_CHARS = 90          # wMsgBuffer holds 96; the ROM's end-of-message count allows ~100
         flat_text = text.upper().replace("\n", " ").strip()
         # Collapse multiple spaces to one.
         while "  " in flat_text:
@@ -2426,7 +2837,7 @@ class WL3Client(BizHawkClient):
                 tail = flat_text[space_pos + 1:]
             self._msg_queue.insert(0, (tail, popup_tid))
             flat_text = head
-        packed = self._encode_msg(flat_text)
+        packed = self._encode_msg(flat_text, await self._rom_shows_overworld_msgs(ctx))
         num_rows = len(packed)
 
         if self._msg_debug:
@@ -2505,6 +2916,36 @@ class WL3Client(BizHawkClient):
         except RequestFailedError as e:
             logger.warning(f"[WL3] Failed to set treasure 0x{treasure_id:02X}: {e}")
 
+    async def _publish_bosses_beaten(self, ctx: "BizHawkClientContext") -> None:
+        """Publish the bosses beaten so far (wBossDefeatedFlags, which the
+        ROM sets on every boss kill whatever the options) as a list of
+        names under ``wl3_bosses_beaten_{slot}``. Universal Tracker uses it
+        in seeds won by beating bosses that have no boss-defeat checks, to
+        mark a boss done (WL3World.reconnect_found_entrances). Sent only
+        when the list changes, and never before the save is loaded."""
+        if ctx.server is None or ctx.slot is None or not self._seeded_from_wram:
+            return
+        from .locations import BOSS_DEFEAT_LOCATION_TABLE
+        try:
+            raw = (await read(ctx.bizhawk_ctx, [(ADDR_BOSS_DEFEATED_FLAGS_WRAM, 2, "WRAM")]))[0]
+        except RequestFailedError:
+            return
+        beaten = sorted(data.boss_name for data in BOSS_DEFEAT_LOCATION_TABLE.values()
+                        if raw[data.boss_index >> 3] & (1 << (data.boss_index & 7)))
+        if beaten == self._last_published_bosses:
+            return
+        self._last_published_bosses = beaten
+        try:
+            await ctx.send_msgs([{
+                "cmd": "Set",
+                "key": f"wl3_bosses_beaten_{ctx.slot}",
+                "default": [],
+                "want_reply": False,
+                "operations": [{"operation": "replace", "value": beaten}],
+            }])
+        except Exception:
+            pass                            # never break the watcher loop on a publish error
+
     async def _publish_current_level(self, ctx: "BizHawkClientContext") -> None:
         """Publish the player's current level to AP DataStorage as
         ``wl3_current_level_{slot}`` so PopTracker (or any AP tracker)
@@ -2526,19 +2967,16 @@ class WL3Client(BizHawkClient):
         try:
             data = await read(ctx.bizhawk_ctx, [
                 (0xC09B, 1, "System Bus"),   # wState
-                (0xCA0B, 1, "System Bus"),   # wLevel  (in-level byte)
+                (ADDR_LEVEL, 1, "System Bus"),   # wLevel  (in-level byte)
             ])
         except RequestFailedError:
             return
         state    = data[0][0]
         w_level  = data[1][0]
 
+        ST_TITLE      = 0x00
+        ST_OVERWORLD  = 0x01
         ST_LEVEL      = 0x02
-        ST_PAUSE_MENU = 0x04
-        # Pause menu — keep the previous published level so the tracker
-        # stays tabbed on whichever level the player paused in.
-        if state == ST_PAUSE_MENU:
-            return
         if state == ST_LEVEL:
             if w_level == 0xC8:        # THE_TEMPLE
                 level = 0
@@ -2546,8 +2984,15 @@ class WL3Client(BizHawkClient):
                 level = 26
             else:
                 level = (w_level >> 3) + 1   # (wLevel / 8) + 1, 1-based
+        elif state in (ST_TITLE, ST_OVERWORLD):
+            level = 0          # really out of the level → overworld tab
         else:
-            level = 0          # overworld / title / menu / cutscene → no tab
+            # Every other state is a screen the game shows on top of a
+            # level and then returns from (pause menu, key-collect screen,
+            # treasure viewer, minigame, level clear, game over). Keep the
+            # last published level so the tracker doesn't flick to the
+            # overworld tab and back (seen on key pickups, 2026-11-22).
+            return
 
         if level == self._last_published_level:
             return
@@ -2569,6 +3014,135 @@ class WL3Client(BizHawkClient):
         except Exception:
             # never break the watcher loop on a publish error
             pass
+
+    # Wario's marker on the tracker's map. game_watcher's own round takes too
+    # long for a marker that follows him (it reads a lot), so his position
+    # has a loop of its own: one small read every POSITION_INTERVAL seconds,
+    # and a message to the server only when he has moved.
+    #
+    # How often is our own choice: neither Universal Tracker's docs nor the
+    # network protocol's say (looked 2026-11-29), and the server has no limit
+    # (each Set replaces the one value; it saves on a timer). At most 2 a
+    # second, the same as the Elden Ring client (its
+    # MAP_POSITION_UPDATE_INTERVAL). (25 a second was tried and is much
+    # smoother, but is a lot to send to a shared server.) The player picks
+    # how much is sent: the YAML's map_tracking (default / room / off), and
+    # while playing, until the client is closed:
+    #   /defaulttracking  his position, at most 2 a second while he moves
+    #   /roomtracking     his position only when he comes into another room
+    #                     (or changes form: the marker shows the form he is in)
+    #   /notracking       nothing; the marker is taken off the map
+    POSITION_INTERVAL = 0.5
+    _TRACKING_MODES = ("default", "room", "off")     # map_tracking's values 0, 1, 2
+
+    _TRACKING_NOTES = {
+        "default": "Wario's position goes to the tracker up to 2 times a second while he moves.",
+        "room":    "Wario's position goes to the tracker only when he enters another room.",
+        "off":     "off. Wario's position is not sent, and his marker is taken off the map.",
+    }
+
+    def _tracking_command(self, mode: str) -> None:
+        """/defaulttracking, /roomtracking, /notracking - how much of Wario's
+        position goes to the server for the tracker's marker."""
+        self._position_mode = mode
+        logger.info(f"[WL3] Tracker marker: {self._TRACKING_NOTES[mode]}")
+
+    @staticmethod
+    def _position_room(pos: tuple):
+        """(level, room) of a position for /roomtracking: the room is its
+        place in the level's ROOM_PANELS, the same rooms the tracker draws
+        (__init__.py _tracker_wario_marker). (0, -1) for the hidden position,
+        None for a spot outside every room on the map."""
+        level, x, y = pos[:3]
+        if not level:
+            return (0, -1)
+        if level <= len(ROOM_PANELS):
+            for n, (x0, y0, x1, y1, _px, _py) in enumerate(ROOM_PANELS[level - 1]):
+                if x0 <= x < x1 and y0 <= y - 1 < y1:
+                    return (level, n)
+        return None
+
+    # The form Wario is in, for the marker's picture: wTransformation's low
+    # 5 bits (0: none; TRANSFORMATION_* in wario_constants.asm), and two
+    # numbers of our own for what the game has no transformation for: rolling
+    # (Roll Form; a state of plain Wario) and the bat (a state of Vampire).
+    # The pictures: tools/build_tracker_pack.py FORM_PICTURES.
+    FORM_ROLL, FORM_BAT = 0x40, 0x41
+    _WST_ROLLING = (0x28, 0x29)                      # WST_ROLLING, WST_ROLLING_AIRBORNE
+    _WST_BAT     = (0xA0, 0xA1, 0xA3, 0xA4)          # WST_BAT_TRANSFORMING, _IDLING, _FLYING, _FALLING
+
+    def _position_form(self, wario_state: int, transformation: int) -> int:
+        if wario_state in self._WST_BAT:
+            return self.FORM_BAT
+        form = transformation & 0x1F
+        if not form and wario_state in self._WST_ROLLING:
+            return self.FORM_ROLL
+        return form
+
+    async def _position_loop(self, ctx: "BizHawkClientContext") -> None:
+        """Publish Wario's position to AP DataStorage as
+        ``wl3_position_{slot}`` = [level, x, y, facing, form], for the
+        tracker's marker (__init__.py _tracker_wario_marker): the level 1-25,
+        his position in level pixels (y: his feet), the way he faces (1
+        right, 0 left) and the form he is in (_position_form). [0, 0, 0, 1,
+        0] on the title screen and the
+        overworld and in the Temple and the Golf Building, which hides it.
+        Runs until the client is closed or another ROM takes over."""
+        import asyncio
+        hidden = (0, 0, 0, 1, 0)
+        while not ctx.exit_event.is_set() and ctx.client_handler is self:
+            await asyncio.sleep(self.POSITION_INTERVAL)
+            mode = self._position_mode
+            if mode is None:                         # (a seed without the option: default)
+                n = int((ctx.slot_data or {}).get("map_tracking", 0))
+                mode = self._TRACKING_MODES[n] if 0 <= n < 3 else "default"
+            # only for the ROM of this room (game_watcher checks it:
+            # _rom_belongs_to_room), and only while connected
+            if (ctx.server is None or ctx.slot is None
+                    or self._rom_ok_for_seed != self._room_seed(ctx)):
+                self._last_published_pos = None
+                self._last_published_room = None
+                continue
+            if mode == "off":
+                pos = hidden                             # nothing is read; one last write hides it
+            else:
+                try:
+                    data = await read(ctx.bizhawk_ctx, [
+                        (0xC09B, 1, "System Bus"),           # wState
+                        (ADDR_LEVEL, 1, "System Bus"),       # wLevel
+                        # wWarioYPos, wWarioXPos (high byte first) ... wDirection ($C4BD)
+                        # ... wWarioState ($C4D7) ... wTransformation ($C4E2)
+                        (ADDR_WARIO_POS, 0x2E, "System Bus"),
+                    ])
+                except Exception:
+                    continue
+                state, w_level, raw = data[0][0], data[1][0], data[2]
+                if state == 0x02 and w_level < 25 * 8:       # ST_LEVEL, one of the 25 levels
+                    pos = ((w_level >> 3) + 1, (raw[2] << 8) | raw[3], (raw[0] << 8) | raw[1],
+                           1 if raw[8] else 0, self._position_form(raw[0x22], raw[0x2D]))
+                elif state in (0x00, 0x01, 0x02):            # title, overworld; Temple, Golf Building
+                    pos = hidden
+                else:
+                    continue                                 # a screen over the level (pause...): keep it
+            if pos == self._last_published_pos:
+                continue
+            room = self._position_room(pos)
+            last = self._last_published_pos
+            if (mode == "room" and (room is None or room == self._last_published_room)
+                    and not (room is not None and last and last[4] != pos[4])):
+                continue                                 # still the room the marker is in, and the same form
+            self._last_published_pos = pos
+            self._last_published_room = room
+            try:
+                await ctx.send_msgs([{
+                    "cmd": "Set",
+                    "key": f"wl3_position_{ctx.slot}",
+                    "default": [0, 0, 0, 1, 0],
+                    "want_reply": False,
+                    "operations": [{"operation": "replace", "value": list(pos)}],
+                }])
+            except Exception:
+                pass                            # a publish error must not end the loop
 
 
     async def _resync_transform_unlocks(self, ctx: "BizHawkClientContext") -> None:
@@ -2766,6 +3340,58 @@ class WL3Client(BizHawkClient):
                     await write(ctx.bizhawk_ctx, [(ADDR_OPENED_CHESTS_WRAM, merged, "WRAM")])
         except RequestFailedError:
             pass
+
+    async def _update_collected_flags(self, ctx: "BizHawkClientContext") -> None:
+        """Mark in the game every key, musical coin, coin block, door sign and
+        shop slot the SERVER has as checked (another player's !collect, a
+        !release, a co-op partner), as _update_opened_chests does for chests.
+
+        The game hides a key or coin whose flag is set, shows a shop slot as
+        sold, and treats a sign as read before (no second grant). Boss defeats
+        are left alone: that flag is the fight's outcome, not just a check.
+
+        Only the server's own record is used (ctx.checked_locations), and the
+        ids go into _checked_locs BEFORE the flags are written, so the pickup
+        detection above sees them as known: no message, popup or local grant.
+
+        Each changed byte is written with a guard on the value just read, in
+        the same emulator request, so a bit the game set in between (a coin
+        picked up this frame) is never overwritten; a failed guard is retried
+        on the next poll.
+        """
+        server_checked = set(getattr(ctx, "checked_locations", None) or set())
+        if not server_checked or not self._seeded_from_wram:
+            return
+        # (address, bytes, base location id, bits used per byte)
+        tables = (
+            (ADDR_LEVEL_KEYS_WRAM, 25, KEY_BASE_LOC_ID, 4),
+            (ADDR_COIN_FLAGS_WRAM, 25, COIN_BASE_LOC_ID, COINS_PER_LEVEL),
+            (ADDR_COLOUR_COIN_BLOCK_FLAGS_WRAM, 25, COIN_BLOCK_BASE_LOC_ID, COIN_BLOCK_SLOTS_PER_LEVEL),
+            (ADDR_DOOR_SIGN_FLAGS_WRAM, DOOR_FLAG_BYTES, DOOR_SIGN_BASE_LOC_ID, 8),
+            (ADDR_SHOP_SLOTS_BOUGHT_WRAM, 2, SHOP_BASE_LOC_ID, 8),
+        )
+        for addr, size, base, bits in tables:
+            want = bytearray(size)
+            known = set()
+            for loc_id in server_checked:
+                idx = loc_id - base
+                if 0 <= idx < size * bits:
+                    want[idx // bits] |= 1 << (idx % bits)
+                    known.add(loc_id)
+            if not known:
+                continue
+            self._checked_locs |= known
+            try:
+                cur = (await read(ctx.bizhawk_ctx, [(addr, size, "WRAM")]))[0]
+                for i in range(size):
+                    merged = cur[i] | want[i]
+                    if merged != cur[i]:
+                        await guarded_write(
+                            ctx.bizhawk_ctx,
+                            [(addr + i, bytes([merged]), "WRAM")],
+                            [(addr + i, bytes([cur[i]]), "WRAM")])
+            except RequestFailedError:
+                return
 
     async def _update_level_keys(self, ctx: "BizHawkClientContext") -> None:
         """Write wLevelKeys (visited slots) and wKeyInventory (held keys) each poll.

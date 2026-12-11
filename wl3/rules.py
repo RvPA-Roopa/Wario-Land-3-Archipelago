@@ -249,7 +249,7 @@ CHEST_RULES: dict = {
     "The West Crater": [
         _o(can_pound_cracked_blocks, _has("Yarn Form")),                             # grey
         _o(_c(has_overalls_2, _has("Garlic")), _has("Fat Form")),                    # red
-        _o(_c(can_pass_through_fire, can_jump_high),can_fly),                        # green
+        _o(_c(_has("Fire Drencher"), can_jump_high),can_fly),                        # green
         _has("Rust Spray"),                                                          # blue
     ],
     "The Grasslands": [
@@ -268,8 +268,8 @@ CHEST_RULES: dict = {
     "Tower of Revival": [
         None,                                                                        # grey
         has_glass_eyes,                                                              # red
-        _has("Statue"),                                                              # green
-        _c(_c(has_golden_eyes, _has("Statue")), 
+        _o(_has("Statue"),can_fly),                                                  # green
+        _c(_c(has_golden_eyes, _o(_has("Statue"),can_fly)), 
            _o(_c(_has("Garlic"), has_grab_2, _has("Spiked Helmet"), _has("High Jump Boots")),
               _c(_has("Yarn Form"), can_jump_high))),                                # blue
     ],
@@ -294,7 +294,7 @@ CHEST_RULES: dict = {
                                           _has("Roll Form"))), can_bounce),          # red
         _c(_has("Scissors"), can_jump_high),                                         # green
         _c(_has("Scissors"), _has("Full Moon Gong"), can_jump_high,
-           _o(_c(_has("High Jump Boots"), has_overalls_2, has_grab_1)), _has("Roll Form")),# blue
+           _o(_c(_has("High Jump Boots"), has_overalls_2, has_grab_1), _has("Roll Form"))),# blue
     ],
     "The Stagnant Swamp": [
         None,                                                                        # grey
@@ -424,7 +424,7 @@ KEY_RULES: dict = {
     "The West Crater": [
         None,                                                                        # grey
         _c(_o(can_pound_cracked_blocks, _has("Yarn Form")), _o(has_grab_1, can_fly)),# red
-        _o(_c(can_pass_through_fire, can_jump_high), can_fly),                       # green
+        _o(_c(_has("Fire Drencher"), can_jump_high), can_fly),                       # green
         _c(_has("Rust Spray"), has_grab_1),                                          # blue
     ],
     "The Grasslands": [
@@ -443,8 +443,8 @@ KEY_RULES: dict = {
     "Tower of Revival": [
         None,                                                                        # grey
         _c(has_glass_eyes),                                                          # red
-        _has("Statue"),                                                              # green
-        _c(_has("Statue"), has_golden_eyes),                                         # blue
+        _o(_has("Statue"),can_fly),                                                  # green
+        _c(_o(_has("Statue"),can_fly), has_golden_eyes),                             # blue
     ],
     "The Steep Canyon": [
         None,                                                                        # grey
@@ -604,7 +604,7 @@ COIN_RULES: dict = {
         _o(_has("Truck Wheel"),has_vampire_2),                                          #5
         _o(_has("Truck Wheel"),can_fly),                                                #6
         _o(_has("Truck Wheel"),can_fly),                                                #7
-        _c(_o(_has("Foot of Stone"),_has("Roll Form")),has_flippers_1),                                       #8
+        _c(_o(_has("Foot of Stone"),_has("Roll Form")),has_flippers_1),                 #8
     ],
     "The Pool of Rain": [
         _o(_has("Magic Seeds"),_has("Puffy Form")),                                     #1
@@ -645,8 +645,8 @@ COIN_RULES: dict = {
         _c(_has("Rust Spray"),_o(has_grab_1,can_fly)),                                  #3
         _has("Rust Spray"),                                                             #4
         can_pound_large_solid_blocks,                                                   #5
-        _o(_c(can_pass_through_fire, can_jump_high), can_fly),                          #6
-        _o(_c(can_pass_through_fire, _has("High Jump Boots")), can_fly),                #7
+        _o(_c(_has("Fire Drencher"), can_jump_high), can_fly),                          #6
+        _o(_c(_has("Fire Drencher"), _has("High Jump Boots")), can_fly),                #7
         _c(_o(can_pound_cracked_blocks, _has("Yarn Form")), _o(has_grab_1, can_fly)),   #8
     ],
     "The Grasslands": [
@@ -674,10 +674,10 @@ COIN_RULES: dict = {
     ],
     "Tower of Revival": [
         _c(has_golden_eyes, _has("Garlic"), has_grab_2, _has("Spiked Helmet"),
-           _has("Statue"), _has("High Jump Boots")),                                    #1
-        _c(_has("Statue"), has_golden_eyes),                                            #2
-        _has("Statue"),                                                                 #3
-        _c(_has("Statue"), _has("Garlic")),                                             #4
+           _o(_has("Statue"),can_fly), _has("High Jump Boots")),                        #1
+        _c(_o(_has("Statue"),can_fly), has_golden_eyes),                                #2
+        _o(_has("Statue"),can_fly),                                                     #3
+        _c(_o(_has("Statue"),can_fly), _has("Garlic")),                                 #4
         has_glass_eyes,                                                                 #5
         has_glass_eyes,                                                                 #6
         has_glass_eyes,                                                                 #7
@@ -756,7 +756,7 @@ COIN_RULES: dict = {
         _c(_has("Garlic"),_o(_c(_has("Spiked Helmet"),can_jump_high),can_fly)),         #8
     ],
     "The Warped Void": [
-        _o(_c(has_key_cards,has_grab_1),_c(can_fly,_has("Warp Removal Apparatus"))),    #1
+        _c(_o(_c(has_key_cards,has_grab_1),can_fly),_has("Warp Removal Apparatus")),    #1
         _o(has_grab_1,can_bounce),                                                      #2
         has_grab_1,                                                                     #3
         _c(_has("Warp Removal Apparatus"), _o(has_grab_1, can_fly)),                    #4
@@ -792,6 +792,118 @@ COIN_RULES: dict = {
 }
 
 # ---------------------------------------------------------------------------
+# Per-coin access rules (additional requirements beyond the level unlock)
+# Block numbers are labeled in the docs (#todo)
+# ---------------------------------------------------------------------------
+
+COIN_BLOCK_RULES: dict = {
+    "Out of the Woods": [
+        None,                                                                       #1
+        None,                                                                       #2
+        can_pound_cracked_blocks,                                                   #3
+        can_pound_cracked_blocks,                                                   #4
+        can_pound_cracked_blocks,                                                   #5
+    ],
+    "The Peaceful Village": [
+        _o(can_pound_cracked_blocks,_has("Spiked Helmet")),                         #1
+        None,                                                                       #2
+        _o(can_pound_large_solid_blocks,
+           _c(_o(can_shake_screen,_has("Zombie Form")),_has("Garlic"))),            #3
+    ],
+    "The Vast Plain": [
+        can_pound_cracked_blocks,                                                   #1
+        can_pound_cracked_blocks,                                                   #2
+    ],
+    "Bank of the Wild River": [
+        None,                                                                       #1
+        None,                                                                       #2
+    ],
+    "The Tidal Coast": [
+        _c(has_grab_1,has_flippers_1,_has("Spiked Helmet"))                         #1
+    ],
+    "Sea Turtle Rocks": [
+        can_pound_cracked_blocks,                                                   #1
+        _c(can_pound_cracked_blocks,_has("Spiked Helmet")),                         #2                                                   #1
+    ],
+    "Desert Ruins": [
+        None,                                                                       #1
+        _has("Spiked Helmet")                                                       #2
+    ],
+    "The Volcano's Base": [
+        None,                                                                       #1
+        None,                                                                       #2
+        _c(_o(_has("Foot of Stone"),_has("Roll Form")),has_flippers_1),             #3
+    ],
+    "The Pool of Rain": [
+        _has("Magic Seeds")                                                         #1
+    ],
+    "A Town in Chaos": [
+        _c(_o(has_grab_2,can_kill_frogs),
+           _o(_c(has_grab_1,can_shake_screen),can_fly)),                            #1
+        _c(_o(has_grab_2,can_kill_frogs), 
+            _o(_c(can_shake_screen,_has("High Jump Boots")),can_bounce),has_grab_1) #2
+    ],
+    "Beneath the Waves": [
+        has_flippers_1,                                                             #1
+        _c(has_chemicals,has_flippers_1),                                           #2
+    ],
+    "The West Crater": [
+        None,                                                                       #1
+        _o(_c(can_pass_through_fire,can_jump_high),can_fly),                        #2
+        _has("Rust Spray")                                                          #3
+    ],
+    "The Grasslands": [
+        None,                                                                       #1
+        None,                                                                       #2
+        _c(_has("Magic Seeds"),_o(can_pound_cracked_blocks,_has("Zombie Form"))),   #3
+    ],
+    "The Big Bridge": [
+        has_grab_1,                                                                 #1
+    ],
+    "Tower of Revival": [
+        None,                                                                       #1
+        _c(has_golden_eyes,_o(_has("Statue"),can_fly),_has("Garlic"),
+           has_grab_2,_has("Spiked Helmet"), _has("High Jump Boots")),              #2
+    ],
+    "The Steep Canyon": [
+        # No Coin Blocks
+    ],
+    "Cave of Flames": [
+        None,                                                                       #1
+        None,                                                                       #2
+    ],
+    "Above the Clouds": [
+        # No Coin Blocks
+    ],
+    "The Stagnant Swamp": [
+        None,                                                                       #1
+        _o(_has("Zombie Form"),_has("Explosive Plunger Box")),                      #2
+    ],
+    "The Frigid Sea": [
+        _o(has_grab_1, can_fly),                                                    #1
+    ],
+    "Castle of Illusions": [
+        has_grab_1,                                                                 #1
+    ],
+    "The Colossal Hole": [
+        None,                                                                       #1
+        _c(_has("Garlic"),_o(has_grab_1,_has("Zombie Form"))),                       #2
+    ],
+    "The Warped Void": [
+        _o(_c(has_key_cards,has_grab_1,_has("High Jump Boots"),_has("Spiked Helmet")),
+           _c(_has("Warp Removal Apparatus"),can_fly,can_pound_cracked_blocks)),    #1
+        _o(_c(has_key_cards,has_grab_1,_has("High Jump Boots"),_has("Spiked Helmet")),
+           _c(_has("Warp Removal Apparatus"),can_fly,can_pound_cracked_blocks)),    #2
+    ],
+    "The East Crater": [
+        # No Coin Blocks
+    ],
+    "Forest of Fear": [
+        # No Coin Blocks
+    ],
+}
+
+# ---------------------------------------------------------------------------
 # Per-boss access rules (additional requirements beyond the level unlock)
 # Bosses are each their own single location
 # ---------------------------------------------------------------------------
@@ -809,7 +921,410 @@ BOSS_RULES: dict = {
     "Yellow Belly": _c(_o(can_pound_solid_blocks, _has("Zombie Form")), _o(has_grab_1, can_bounce), has_overalls_1),
 }
 
-able_to_beat_rudy = _c(has_grab_2,_o(has_overalls_1,has_vampire_1,_has("Zombie Form"),_has("Fat Form"),_has("Fire Form")))
+def boss_event_name(boss: str) -> str:
+    """The Universal Tracker event that stands for beating a boss when the
+    seed has no boss-defeat checks (set_rules; the map pack's locations.json
+    names it too: tools/build_tracker_pack.py)."""
+    return f"Defeat {boss}"
+
+
+able_to_beat_rudy =_c(has_grab_2,_o(has_overalls_1,has_vampire_1,_has("Zombie Form"),_has("Fat Form"),_has("Fire Form")))
+
+# ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+
+# Doors that are a second way in: OR-ed onto the location's whole rule (with
+# the level's rule), after DOOR_RULES are applied.
+DOOR_ALT_RULES: dict = {
+    # N1 C (Zombie Form or overalls to reach) drops into the red key area
+    "Out of the Woods - Red Key":    _c(_has("N1 - Door B Key"), _o(_has("Zombie Form"), has_overalls_1)),
+    "Out of the Woods - Red Chest":  _c(_has("N1 - Door B Key"), _o(_has("Zombie Form"), has_overalls_1)),
+    "Out of the Woods - Big Coin 7": _c(_has("N1 - Door B Key"), _o(_has("Zombie Form"), has_overalls_1)),
+}
+
+# S1's tree trunk: Door E, or Door D with Puffy Form to float up from it
+# E3: Door A, or a high jump past it (they are interchangeable); the grey
+# chest is in A's own room, so that one still needs the key
+e3_a = _o(_has("E3 - Door A Key"), can_bounce)
+s1_trunk = _o(_has("S1 - Door E Key"), _c(_has("S1 - Door D Key"), _has("Puffy Form")))
+
+DOOR_RULES: dict = {
+    # N1 Out of the Woods
+    "Out of the Woods - Green Chest":         _has("N1 - Door A Key"),
+    "Out of the Woods - Big Coin 4":          _has("N1 - Door A Key"),
+    "Out of the Woods - Coin Block 3":        _has("N1 - Door B Key"),
+    "Out of the Woods - Coin Block 4":        _has("N1 - Door B Key"),
+    "Out of the Woods - Coin Block 5":        _has("N1 - Door B Key"),
+    "Out of the Woods - Grey Chest":          _has("N1 - Door D Key"),
+    # N2 The Peaceful Village. A -> the coin 3 room, whose pipe drops into the
+    # bottom room (blue key / chest, coins 7, 8); E (the invisible door) ->
+    # the right side's big room (coin 6), whose J -> the green key room (coin
+    # 4) and whose pipe -> the green chest room. (Checked with
+    # tools/door_paths.py.)
+    "The Peaceful Village - Big Coin 3":      _has("N2 - Door A Key"),
+    "The Peaceful Village - Blue Key":        _has("N2 - Door A Key"),
+    "The Peaceful Village - Blue Chest":      _has("N2 - Door A Key"),
+    "The Peaceful Village - Big Coin 7":      _has("N2 - Door A Key"),
+    "The Peaceful Village - Big Coin 8":      _has("N2 - Door A Key"),
+    "The Peaceful Village - Coin Block 3":    _has("N2 - Door A Key"),
+    "The Peaceful Village - Big Coin 6":      _o(_c(_has("N2 - Door D Key"), _has("Zombie Form")), _has("N2 - Door A Key")),
+    "The Peaceful Village - Green Chest":     _has("N2 - Door D Key"),
+    # B room is also reachable from the roof via pipe F (Flute / high jump)
+    "The Peaceful Village - Red Key":         _o(_has("N2 - Door B Key"), _has("Flute"), can_jump_high),
+    "The Peaceful Village - Coin Block 2":    _o(_has("N2 - Door B Key"), _has("Flute"), can_jump_high),
+    "The Peaceful Village - Big Coin 5":      _o(_has("N2 - Door B Key"), _has("Flute"), can_jump_high),
+    "The Peaceful Village - Grey Chest":      _has("N2 - Door C Key"),
+    "The Peaceful Village - Red Chest":       _c(_has("N2 - Door E Key"), can_jump_high),
+    "The Peaceful Village - Green Key":       _c(_has("N2 - Door D Key"), _has("N2 - Door F Key"), _o(can_jump_high, _has("Flute"))),
+    "The Peaceful Village - Big Coin 4":      _c(_has("N2 - Door D Key"), _has("N2 - Door F Key"), _o(can_jump_high, _has("Flute"))),
+    # N3 The Vast Plain
+    "The Vast Plain - Green Chest":           _has("N3 - Door A Key"),
+    "The Vast Plain - Blue Chest":            _has("N3 - Door B Key"),
+    # N4 Bank of the Wild River. A-D: river bank doors behind breakable
+    # blocks; F: river side -> Green Chest Room; G: Green Chest Room ->
+    # Pesce room (green key); H: river lobby -> the big lower room.
+    "Bank of the Wild River - Red Chest":     _has("N4 - Door B Key"),
+    "Bank of the Wild River - Big Coin 7":    _has("N4 - Door C Key"),
+    "Bank of the Wild River - Big Coin 6":    _has("N4 - Door D Key"),
+    "Bank of the Wild River - Red Key":       _has("N4 - Door E Key"),
+    "Bank of the Wild River - Green Chest":   _c(_has("N4 - Door F Key"), _has("N4 - Door G Key")),
+    # "Bank of the Wild River - Green Key":     _c(_has("N4 - Door F Key"), _has("N4 - Door G Key")),  # review: no door needed
+    "Bank of the Wild River - Blue Key":      _has("N4 - Door A Key"),
+    "Bank of the Wild River - Blue Chest":    _has("N4 - Door A Key"),
+    "Bank of the Wild River - Big Coin 8":    _has("N4 - Door A Key"),
+    "Bank of the Wild River - Big Coin 5":    _has("N4 - Door A Key"),
+    "Pesce - Defeated":                       _c(_has("N4 - Door F Key"), _has("N4 - Door G Key")),
+    # N5 The Tidal Coast. A: outside -> the octopi room (and the blue chest
+    # room past it); D: outside -> the vine rooms; E: outside -> the green
+    # key room; F / I: vine rooms -> green chest room (either will do);
+    # H only leads back up from it. Underwater doors: C, from the tall water
+    # room -> the red chest room; J, from the octopi room -> the blue chest
+    # room.
+    "The Tidal Coast - Blue Key":             _has("N5 - Door A Key"),
+    "The Tidal Coast - Big Coin 7":           _has("N5 - Door A Key"),
+    "The Tidal Coast - Big Coin 8":           _has("N5 - Door A Key"),
+    "The Tidal Coast - Blue Chest":           _c(_has("N5 - Door A Key"), _has("N5 - Door E Key")),
+    "The Tidal Coast - Red Chest":            _has("N5 - Door D Key"),
+    "The Tidal Coast - Big Coin 5":           _has("N5 - Door D Key"),
+    "The Tidal Coast - Green Key":            _has("N5 - Door C Key"),
+    "The Tidal Coast - Green Chest":          _c(_has("N5 - Door B Key"), _has("N5 - Door F Key"), _has("N5 - Door H Key"), _has("N5 - Door I Key")),
+    # N6 Sea Turtle Rocks, from the lobby: A -> Scowler's room (also reached
+    # from the pipe room's lower pipes, past C); B -> the minigame / red
+    # chest room; C -> the pipe room (green), whose pipe F leads to the dark
+    # room, where G -> the blue chest room.
+    # (no transition from C's side reaches Scowler's room: A only)
+    "Sea Turtle Rocks - Grey Chest":          _has("N6 - Door B Key"),
+    "Sea Turtle Rocks - Big Coin 5":          _has("N6 - Door B Key"),
+    "Sea Turtle Rocks - Red Key":             _has("N6 - Door C Key"),
+    "Sea Turtle Rocks - Red Chest":           _has("N6 - Door C Key"),
+    "Sea Turtle Rocks - Green Key":           _has("N6 - Door A Key"),
+    "Sea Turtle Rocks - Green Chest":         _has("N6 - Door A Key"),
+    "Sea Turtle Rocks - Big Coin 7":          _has("N6 - Door A Key"),
+    "Sea Turtle Rocks - Blue Key":            _c(_has("N6 - Door A Key"), _has("N6 - Door D Key")),
+    "Sea Turtle Rocks - Blue Chest":          _c(_has("N6 - Door A Key"), _has("N6 - Door D Key")),
+    "Sea Turtle Rocks - Big Coin 6":          _c(_has("N6 - Door A Key"), _has("N6 - Door D Key")),
+    "Sea Turtle Rocks - Big Coin 8":          _c(_has("N6 - Door A Key"), _has("N6 - Door D Key")),
+    "Scowler - Defeated":                     _has("N6 - Door B Key"),
+    # W1 Desert Ruins, from the lobby: A -> grey key room; B -> right hub
+    # (coins 4-6), whose E -> grey chest room; C -> red key room; D -> left
+    # hub (green key/chest, coin 7), whose F -> red chest room and G -> the
+    # switch room (coin 3); its H -> the stair room (blue key, coin 8), whose
+    # I -> the Yellow Belly room (blue chest). Strict: the stair room may be
+    # reachable without H.
+    "Desert Ruins - Grey Key":                _has("W1 - Door C Key"),
+    "Desert Ruins - Big Coin 4":              _has("W1 - Door D Key"),
+    "Desert Ruins - Big Coin 5":              _has("W1 - Door D Key"),
+    "Desert Ruins - Big Coin 6":              _has("W1 - Door D Key"),
+    "Desert Ruins - Coin Block 1":            _has("W1 - Door D Key"),
+    "Desert Ruins - Grey Chest":              _c(_has("W1 - Door D Key"), _has("W1 - Door I Key")),
+    "Desert Ruins - Red Key":                 _has("W1 - Door B Key"),
+    "Desert Ruins - Green Key":               _has("W1 - Door A Key"),
+    "Desert Ruins - Green Chest":             _has("W1 - Door A Key"),
+    "Desert Ruins - Big Coin 7":              _has("W1 - Door A Key"),
+    "Desert Ruins - Coin Block 2":            _has("W1 - Door A Key"),
+    "Desert Ruins - Red Chest":               _c(_has("W1 - Door A Key"), _has("W1 - Door F Key")),
+    "Desert Ruins - Big Coin 3":              _c(_has("W1 - Door A Key"), _has("W1 - Door E Key"), _has("W1 - Door H Key")),
+    "Desert Ruins - Blue Key":                _c(_has("W1 - Door A Key"), _has("W1 - Door E Key"), _has("W1 - Door H Key")),
+    "Desert Ruins - Big Coin 8":              _c(_has("W1 - Door A Key"), _has("W1 - Door E Key"), _has("W1 - Door H Key")),
+    "Desert Ruins - Blue Chest":              _c(_c(_has("W1 - Door A Key"), _has("W1 - Door E Key"), _has("W1 - Door H Key")), _has("W1 - Door G Key")),
+    "Yellow Belly - Defeated":                _c(_c(_has("W1 - Door A Key"), _has("W1 - Door E Key"), _has("W1 - Door H Key")), _has("W1 - Door G Key")),
+    # W2 The Volcano's Base: E (lobby) -> the ladder room (coin 4), whose
+    # pipe F -> the cloud room (red key / chest, coins 5, 6), whose G -> the
+    # green key room (coin 7) and H -> the green chest room; I (lobby, above
+    # the rock pile) -> the blue chest room; C (Doll Boy's room) -> the grey
+    # chest room; K (J's water room) -> L's room (coin 8). Strict: the cloud
+    # room and the grey chest may have other ways in.
+    "The Volcano's Base - Big Coin 4":        _has("W2 - Door A Key"),
+    "The Volcano's Base - Red Key":           _has("W2 - Door A Key"),
+    "The Volcano's Base - Red Chest":         _has("W2 - Door A Key"),
+    "The Volcano's Base - Big Coin 5":        _has("W2 - Door A Key"),
+    "The Volcano's Base - Big Coin 6":        _has("W2 - Door A Key"),
+    "The Volcano's Base - Green Key":         _c(_has("W2 - Door A Key"), _has("W2 - Door C Key")),
+    "The Volcano's Base - Big Coin 7":        _c(_has("W2 - Door A Key"), _has("W2 - Door C Key")),
+    "The Volcano's Base - Green Chest":       _c(_has("W2 - Door A Key"), _has("W2 - Door D Key")),
+    "The Volcano's Base - Blue Chest":        _has("W2 - Door G Key"),
+    "The Volcano's Base - Grey Chest":        _has("W2 - Door E Key"),
+    "The Volcano's Base - Big Coin 8":        _has("W2 - Door B Key"),
+    "The Volcano's Base - Coin Block 3":      _has("W2 - Door B Key"),
+    # W3 The Pool of Rain: A (lobby) -> the grey chest room; D (the pool,
+    # underwater) -> the currents (green key, coins 5-7), whose F
+    # (underwater) -> Wolfenboss's room (green chest below him). Strict: G
+    # (unlocked) also reaches Wolfenboss's room from the currents.
+    "The Pool of Rain - Grey Chest":          _has("W3 - Door C Key"),
+    "The Pool of Rain - Green Key":           _has("W3 - Door A Key"),
+    "The Pool of Rain - Big Coin 5":          _has("W3 - Door A Key"),
+    "The Pool of Rain - Big Coin 6":          _has("W3 - Door A Key"),
+    "The Pool of Rain - Big Coin 7":          _has("W3 - Door A Key"),
+    "The Pool of Rain - Green Chest":         _c(_has("W3 - Door A Key"), _has("W3 - Door E Key")),
+    "Wolfenboss - Defeated":                  _c(_has("W3 - Door A Key"), _has("W3 - Door E Key")),
+    # W4 A Town in Chaos, from the lobby: A -> the red key room (coin 3),
+    # whose K -> the pipe water room (blue key, coin 6), whose L -> the blue
+    # chest room; B -> the grey key room (coin 2), whose C -> the sunlight
+    # room (coin 4), whose E -> Shoot's room (red chest); G -> the hub (green
+    # chest, coin 5), whose H / I -> the coin 7 / 8 switch rooms. Strict: D
+    # and F (unlocked) also reach the sunlight room and Shoot's room.
+    "A Town in Chaos - Red Key":              _has("W4 - Door A Key"),
+    "A Town in Chaos - Big Coin 3":           _has("W4 - Door A Key"),
+    "A Town in Chaos - Grey Key":             _has("W4 - Door B Key"),
+    "A Town in Chaos - Big Coin 2":           _has("W4 - Door B Key"),
+    "A Town in Chaos - Big Coin 4":           _c(_has("W4 - Door B Key"), _has("W4 - Door D Key")),
+    "A Town in Chaos - Red Chest":            _c(_has("W4 - Door B Key"), _has("W4 - Door D Key"), _has("W4 - Door G Key")),
+    "Shoot - Defeated":                       _c(_has("W4 - Door B Key"), _has("W4 - Door D Key"), _has("W4 - Door G Key")),
+    "A Town in Chaos - Green Chest":          _c(_has("W4 - Door C Key"), _o(_c(_has("W4 - Door J Key"), _has("W4 - Door K Key"), _has("W4 - Door L Key")), can_fly)),
+    "A Town in Chaos - Green Key":            _c(_has("W4 - Door C Key"), _o(_c(_has("W4 - Door J Key"), _has("W4 - Door K Key")), can_fly), _o(_has("W4 - Door L Key"), _has("Fat Form"))),
+    "A Town in Chaos - Coin Block 2":         _c(_has("W4 - Door C Key"), _o(_c(_has("W4 - Door J Key"), _has("W4 - Door K Key")), can_fly), _o(_has("W4 - Door L Key"), _has("Fat Form"))),
+    "A Town in Chaos - Big Coin 5":           _c(_has("W4 - Door C Key"), _o(_c(_has("W4 - Door J Key"), _has("W4 - Door K Key"), _has("W4 - Door L Key")), can_fly)),
+    "A Town in Chaos - Big Coin 7":           _c(_has("W4 - Door C Key"), _has("W4 - Door J Key")),
+    "A Town in Chaos - Big Coin 8":           _c(_has("W4 - Door C Key"), _o(_has("W4 - Door J Key"),can_fly), _has("W4 - Door K Key")),
+    "A Town in Chaos - Blue Key":             _c(_has("W4 - Door A Key"), _has("W4 - Door H Key"), _o(_c(_has("W4 - Door I Key"), _has("Electric Fan Propeller")), can_fly)),
+    "A Town in Chaos - Big Coin 6":           _c(_has("W4 - Door A Key"), _has("W4 - Door H Key"), _o(_c(_has("W4 - Door I Key"), _has("Electric Fan Propeller")), can_fly)),
+    "A Town in Chaos - Blue Chest":           _c(_has("W4 - Door A Key"), _has("W4 - Door H Key"), _has("W4 - Door I Key")),
+    "A Town in Chaos - Coin Block 1":         _c(_has("W4 - Door C Key"), _has("W4 - Door L Key"), _o(_c(_has("W4 - Door J Key"), _has("W4 - Door K Key")), can_fly)),
+    # W5 Beneath the Waves, from the lobby: A -> the grey key room (coin 1);
+    # B (the island, underwater) -> the zipline hub (coin 2, grey chest),
+    # whose E / F / G -> the red / green / blue chest rooms (G's has coin 6);
+    # from the arrow water room, I -> the red key room's left half (red key,
+    # coin 7), H -> its right half (coin 8).
+    "Beneath the Waves - Grey Key":             _has("W5 - Door B Key"),
+    "Beneath the Waves - Big Coin 1":           _has("W5 - Door B Key"),
+    "Beneath the Waves - Big Coin 2":           _has("W5 - Door A Key"),
+    "Beneath the Waves - Grey Chest":           _has("W5 - Door A Key"),
+    "Beneath the Waves - Coin Block 1":           _has("W5 - Door A Key"),
+    "Beneath the Waves - Red Chest":            _c(_has("W5 - Door A Key"), _has("W5 - Door G Key")),
+    "Beneath the Waves - Green Chest":          _c(_has("W5 - Door A Key"), _has("W5 - Door F Key")),
+    "Beneath the Waves - Blue Chest":           _c(_has("W5 - Door A Key"), _has("W5 - Door E Key")),
+    "Beneath the Waves - Big Coin 6":           _c(_has("W5 - Door A Key"), _has("W5 - Door E Key")),
+    "Beneath the Waves - Red Key":              _o(_has("W5 - Door C Key"),_c(_has("Spiked Helmet"), has_grab_2, _has("W5 - Door D Key"))),
+    "Beneath the Waves - Big Coin 7":           _o(_has("W5 - Door C Key"),_c(_has("Spiked Helmet"), has_grab_2, _has("W5 - Door D Key"))),
+    "Beneath the Waves - Big Coin 8":           _has("W5 - Door D Key"),
+    # W6 The West Crater, from the lobby: A -> the red key room (coin 8); C
+    # (past the flames) -> the green chest room (green key, coins 6, 7); D
+    # (past the gate) -> the windy hub (blue key / chest, coins 3, 4).
+    "The West Crater - Grey Chest":           _o(_has("W6 - Door B Key"), _has("Yarn Form"), _c(_has("Rust Spray"), can_pound_cracked_blocks)),
+    "The West Crater - Red Key":              _has("W6 - Door B Key"),
+    "The West Crater - Big Coin 8":           _has("W6 - Door B Key"),
+    "The West Crater - Green Key":            _has("W6 - Door A Key"),
+    "The West Crater - Green Chest":          _has("W6 - Door A Key"),
+    "The West Crater - Coin Block 2":         _has("W6 - Door A Key"),
+    "The West Crater - Big Coin 6":           _has("W6 - Door A Key"),
+    "The West Crater - Big Coin 7":           _has("W6 - Door A Key"),
+    "The West Crater - Blue Key":             _has("W6 - Door C Key"),
+    "The West Crater - Blue Chest":           _has("W6 - Door C Key"),
+    "The West Crater - Big Coin 3":           _has("W6 - Door C Key"),
+    "The West Crater - Big Coin 4":           _has("W6 - Door C Key"),
+    # S1 The Grasslands, from the lobby: A / B -> Wormwould's room (bottom /
+    # top; grey chest); C -> the grey key room (coin 3); D / E -> the tree
+    # trunk (green key, coin 6), whose H (underwater) -> the green chest
+    # room; F -> the red chest room (coin 8); G -> the vertical hub (and the
+    # blue chest room past J: coins 4, 5), whose I -> the blue key room
+    # (coin 7). Wormwould's room: B (the usual way in) or A with Puffy Form.
+    "The Grasslands - Grey Chest":           _o(_has("S1 - Door B Key"), _c(_has("S1 - Door A Key"), _has("Puffy Form"))),
+    "Wormwould - Defeated":                  _o(_has("S1 - Door B Key"), _c(_has("S1 - Door A Key"), _has("Puffy Form"))),
+    "The Grasslands - Grey Key":             _has("S1 - Door C Key"),
+    "The Grasslands - Big Coin 3":           _has("S1 - Door C Key"),
+    "The Grasslands - Green Key":            s1_trunk,
+    "The Grasslands - Big Coin 6":           s1_trunk,
+    "The Grasslands - Green Chest":          _c(_o(_has("S1 - Door D Key"), _has("S1 - Door E Key")), _has("S1 - Door I Key")),
+    "The Grasslands - Red Chest":            _has("S1 - Door G Key"),
+    "The Grasslands - Coin Block 3":         _has("S1 - Door G Key"),
+    "The Grasslands - Big Coin 8":           _has("S1 - Door G Key"),
+    "The Grasslands - Blue Chest":           _has("S1 - Door F Key"),
+    "The Grasslands - Big Coin 4":           _has("S1 - Door F Key"),
+    "The Grasslands - Big Coin 5":           _has("S1 - Door F Key"),
+    "The Grasslands - Blue Key":             _c(_has("S1 - Door F Key"), _has("S1 - Door H Key")),
+    "The Grasslands - Big Coin 7":           _c(_has("S1 - Door F Key"), _has("S1 - Door H Key")),
+    # S2 The Big Bridge, from the lobby: A -> the green key room (coin 7);
+    # B (underwater) -> the red chest room (red key, coins 3, 4); C -> the
+    # green chest room; D (past the lake) -> the blue key room (coin 8); E
+    # (underwater) -> the blue chest room (coins 5, 6).
+    "The Big Bridge - Green Key":            _has("S2 - Door E Key"),
+    "The Big Bridge - Big Coin 7":           _has("S2 - Door E Key"),
+    "The Big Bridge - Red Key":              _has("S2 - Door C Key"),
+    "The Big Bridge - Red Chest":            _has("S2 - Door C Key"),
+    "The Big Bridge - Big Coin 3":           _has("S2 - Door C Key"),
+    "The Big Bridge - Big Coin 4":           _has("S2 - Door C Key"),
+    "The Big Bridge - Green Chest":          _has("S2 - Door D Key"),
+    "The Big Bridge - Coin Block 1":         _has("S2 - Door D Key"),
+    "The Big Bridge - Blue Key":             _has("S2 - Door B Key"),
+    "The Big Bridge - Big Coin 8":           _has("S2 - Door B Key"),
+    "The Big Bridge - Blue Chest":           _has("S2 - Door A Key"),
+    "The Big Bridge - Big Coin 5":           _has("S2 - Door A Key"),
+    "The Big Bridge - Big Coin 6":           _has("S2 - Door A Key"),
+    # S3 Tower of Revival: D (the lobby tower's top) -> the blue chest room
+    "Tower of Revival - Blue Chest":          _has("S3 - Door B Key"),
+    "Tower of Revival - Big Coin 1":          _has("S3 - Door B Key"),
+    "Tower of Revival - Coin Block 2":        _has("S3 - Door B Key"),
+    # S4 Steep Canyon has no locked doors
+    # S5 Cave of Flames, from the lobby: A -> the red chest room (red key,
+    # coin 2; coin 4's room past B); E (past the rust blocks) -> the blue
+    # chest room (blue key, coin 6), whose G -> the vertical room (coin 7;
+    # coin 8 past F); H -> the stay-down room (coin 5).
+    "Cave of Flames - Red Key":              _has("S5 - Door A Key"),
+    "Cave of Flames - Red Chest":            _has("S5 - Door A Key"),
+    "Cave of Flames - Big Coin 2":           _has("S5 - Door A Key"),
+    "Cave of Flames - Big Coin 4":           _has("S5 - Door A Key"),
+    "Cave of Flames - Blue Key":             _has("S5 - Door C Key"),
+    "Cave of Flames - Blue Chest":           _has("S5 - Door C Key"),
+    "Cave of Flames - Big Coin 6":           _has("S5 - Door C Key"),
+    "Cave of Flames - Big Coin 7":           _c(_has("S5 - Door C Key"), _has("S5 - Door D Key")),
+    "Cave of Flames - Big Coin 8":           _has("S5 - Door C Key"),
+    "Cave of Flames - Big Coin 5":           _has("S5 - Door B Key"),
+    # S6 Above the Clouds: A -> the grey key cave (coins 3, 4); B / C -> the
+    # red chest room's left (red chest, coin 5) / right (red key) parts; D
+    # (balloon) -> the green chest room (green key, coins 6-8); F (from E's
+    # temple room, night) -> the blue chest room. Strict: B and C's parts may
+    # connect.
+    "Above the Clouds - Grey Key":             _has("S6 - Door A Key"),
+    "Above the Clouds - Big Coin 3":           _has("S6 - Door A Key"),
+    "Above the Clouds - Big Coin 4":           _has("S6 - Door A Key"),
+    "Above the Clouds - Red Chest":            _c(_o(_has("S6 - Door B Key"), _has("Puffy Form")), _o(_has("S6 - Door F Key"), _has("Roll Form"))),
+    "Above the Clouds - Red Key":              _c(_o(_has("S6 - Door B Key"), _has("Puffy Form")), _has("S6 - Door F Key")),
+    "Above the Clouds - Big Coin 5":           _has("S6 - Door B Key"),
+    "Above the Clouds - Green Chest":          _has("S6 - Door D Key"),
+    "Above the Clouds - Green Key":            _has("S6 - Door D Key"),
+    "Above the Clouds - Big Coin 6":           _has("S6 - Door D Key"),
+    "Above the Clouds - Big Coin 7":           _has("S6 - Door D Key"),
+    "Above the Clouds - Big Coin 8":           _has("S6 - Door D Key"),
+    "Above the Clouds - Blue Chest":           _has("S6 - Door C Key"),
+    # E1 The Stagnant Swamp, from the lobby: C (only there once the Foot of
+    # Stone is found) / D (never locked) -> the wood hub (bottom /
+    # top; red key, coins 4, 5; Jamano and the green chest past pipes G/F),
+    # whose E -> the green key room (coin 8); H -> the blue chest room (blue
+    # key, coins 6, 7).
+    # D in the lobby is only where Wario comes out of the hub (its cell has
+    # no room to go to), so C is the only way in
+    "The Stagnant Swamp - Red Key":              _has("E1 - Door A Key"),
+    "The Stagnant Swamp - Big Coin 4":           _has("E1 - Door A Key"),
+    "The Stagnant Swamp - Big Coin 5":           _has("E1 - Door A Key"),
+    "The Stagnant Swamp - Green Chest":          _has("E1 - Door A Key"),
+    "The Stagnant Swamp - Door D Sign":          _has("E1 - Door A Key"),
+    "The Stagnant Swamp - Green Key":            _c(_has("E1 - Door A Key"), _has("E1 - Door D Key")),
+    "The Stagnant Swamp - Big Coin 8":           _c(_has("E1 - Door A Key"), _has("E1 - Door D Key")),
+    "The Stagnant Swamp - Blue Chest":           _has("E1 - Door B Key"),
+    "The Stagnant Swamp - Blue Key":             _has("E1 - Door B Key"),
+    "The Stagnant Swamp - Big Coin 6":           _has("E1 - Door B Key"),
+    "The Stagnant Swamp - Big Coin 7":           _has("E1 - Door B Key"),
+    "The Stagnant Swamp - Coin Block 1":         _has("E1 - Door B Key"),
+    "The Stagnant Swamp - Coin Block 2":         _has("E1 - Door B Key"),
+    # E2 The Frigid Sea, from the lobby: A -> the red chest room (coin 3);
+    # B -> the red key room (coin 4); C (underwater) -> the green chest hub
+    # (green key, coin 5), whose E (underwater) -> the pipe passthrough
+    # (coins 6, 7); D -> the blue chest room (blue key, coin 8).
+    "The Frigid Sea - Red Chest":            _has("E2 - Door A Key"),
+    "The Frigid Sea - Big Coin 3":           _has("E2 - Door A Key"),
+    "The Frigid Sea - Coin Block 1":         _has("E2 - Door A Key"),
+    "The Frigid Sea - Red Key":              _has("E2 - Door C Key"),
+    "The Frigid Sea - Big Coin 4":           _has("E2 - Door C Key"),
+    "The Frigid Sea - Green Chest":          _has("E2 - Door B Key"),
+    "The Frigid Sea - Green Key":            _c(_has("E2 - Door B Key"), _o(_has("High Jump Boots"), _has("E2 - Door E Key"))),
+    "The Frigid Sea - Big Coin 5":           _c(_has("E2 - Door B Key"), _o(_has("High Jump Boots"), _has("E2 - Door E Key"), can_fly)),
+    "The Frigid Sea - Big Coin 6":           _c(_has("E2 - Door B Key"), _has("E2 - Door E Key")),
+    "The Frigid Sea - Big Coin 7":           _c(_has("E2 - Door B Key"), _o(_has("High Jump Boots"), _has("E2 - Door E Key"))),
+    "The Frigid Sea - Blue Chest":           _has("E2 - Door D Key"),
+    "The Frigid Sea - Blue Key":             _has("E2 - Door D Key"),
+    "The Frigid Sea - Big Coin 8":           _has("E2 - Door D Key"),
+    # E3 Castle of Illusions, from the lobby: A / B / C / D -> the grey /
+    # red / green / blue chest rooms; from the green / blue chest rooms, I /
+    # J -> the blue key room's left / right (blue key, coins 6, 7; strict:
+    # both, until that room's switch/platform logic is redone); G (F/G
+    # room) -> the switch room.
+    "Castle of Illusions - Grey Chest":       _has("E3 - Door A Key"),
+    "Castle of Illusions - Big Coin 1":       e3_a,
+    "Castle of Illusions - Red Chest":        _c(e3_a, _has("E3 - Door B Key")),
+    "Castle of Illusions - Coin Block 1":     _c(e3_a, _has("E3 - Door B Key")),
+    "Castle of Illusions - Green Chest":      _c(_o(_c(e3_a, _has("E3 - Door B Key")), can_fly), _has("E3 - Door C Key")),
+    "Castle of Illusions - Blue Chest":       _c(_o(_c(e3_a, _has("E3 - Door B Key"), _has("E3 - Door C Key")), can_fly), _has("E3 - Door D Key")),
+    "Castle of Illusions - Grey Key":         _o(_c(e3_a, _has("E3 - Door B Key"), _has("E3 - Door C Key"), _has("E3 - Door D Key")), can_fly),
+    "Castle of Illusions - Blue Key":         _c(e3_a, _has("E3 - Door B Key"), _has("E3 - Door C Key"), _has("E3 - Door D Key"), _has("E3 - Door E Key"), _has("E3 - Door F Key")),
+    "Castle of Illusions - Big Coin 6":       _c(e3_a, _has("E3 - Door B Key"), _has("E3 - Door C Key"), _has("E3 - Door D Key"), _has("E3 - Door E Key"), _has("E3 - Door F Key")),
+    "Castle of Illusions - Big Coin 7":       _c(e3_a, _has("E3 - Door B Key"), _has("E3 - Door C Key"), _has("E3 - Door D Key"), _has("E3 - Door E Key"), _has("E3 - Door F Key")),
+    "Castle of Illusions - Green Key":        _o(_has("E3 - Door G Key"), can_fly),
+    "Castle of Illusions - Big Coin 8":       _o(_has("E3 - Door G Key"), can_fly),
+    # E4 The Colossal Hole, from the hole: A -> the red key room; B -> the
+    # red chest room (coin 8); C -> the green chest room (coin 6); D (past
+    # the falling blocks) -> the blue chest room (blue key, coin 7).
+    "The Colossal Hole - Red Key":              _has("E4 - Door D Key"),
+    "The Colossal Hole - Coin Block 2":         _has("E4 - Door D Key"),
+    "The Colossal Hole - Red Chest":            _has("E4 - Door C Key"),
+    "The Colossal Hole - Big Coin 8":           _has("E4 - Door C Key"),
+    "The Colossal Hole - Green Chest":          _has("E4 - Door A Key"),
+    "The Colossal Hole - Green Key":            _has("E4 - Door A Key"),
+    "The Colossal Hole - Big Coin 6":           _has("E4 - Door A Key"),
+    "The Colossal Hole - Blue Chest":           _has("E4 - Door B Key"),
+    "The Colossal Hole - Blue Key":             _has("E4 - Door B Key"),
+    "The Colossal Hole - Big Coin 7":           _has("E4 - Door B Key"),
+    # (E5 doors are off for now, 2026-11-18: none of these apply)
+    # E5 The Warped Void. The main hub's left part (G, coin 1) is behind the
+    # warp-ring column: the Warp Removal Apparatus, or K (card room) -> L.
+    # B (hub) -> the grey key hub's bottom (grey key, coin 3), whose C -> the
+    # Omodon hub; past its warp-ring floor, the red room (red chest / key,
+    # coins 5, 6); its D -> the grey key hub's top (coin 2). G -> the green
+    # hub (green key, chest, coin 4). K -> the card room (coins 7, 8), whose
+    # N -> the Omodon hub's left (O -> the blue chest) and M -> its right
+    # (P -> the blue key).
+    # "The Warped Void - Grey Key":             _has("E5 - Door A Key"),
+    # "The Warped Void - Big Coin 3":           _has("E5 - Door A Key"),
+    # "The Warped Void - Red Chest":            _c(_has("E5 - Door A Key"), _has("E5 - Door O Key")),
+    # "The Warped Void - Red Key":              _c(_has("E5 - Door A Key"), _has("E5 - Door O Key")),
+    # "The Warped Void - Big Coin 5":           _c(_has("E5 - Door A Key"), _has("E5 - Door O Key")),
+    # "The Warped Void - Big Coin 6":           _c(_has("E5 - Door A Key"), _has("E5 - Door O Key")),
+    # "The Warped Void - Big Coin 2":           _c(_has("E5 - Door A Key"), _has("E5 - Door O Key"), _has("E5 - Door D Key")),
+    # "The Warped Void - Big Coin 1":           _o(_has("Warp Removal Apparatus"),
+    #                                              _c(_has("E5 - Door B Key"), _has("E5 - Door K Key"))),
+    # "The Warped Void - Green Chest":          _c(_has("E5 - Door C Key"), _o(_has("Warp Removal Apparatus"),
+    #                                              _c(_has("E5 - Door B Key"), _has("E5 - Door K Key")))),
+    # "The Warped Void - Green Key":            _c(_has("E5 - Door C Key"), _o(_has("Warp Removal Apparatus"),
+    #                                              _c(_has("E5 - Door B Key"), _has("E5 - Door K Key")))),
+    # "The Warped Void - Big Coin 4":           _c(_has("E5 - Door C Key"), _o(_has("Warp Removal Apparatus"),
+    #                                              _c(_has("E5 - Door B Key"), _has("E5 - Door K Key")))),
+    # "The Warped Void - Big Coin 7":           _has("E5 - Door B Key"),
+    # "The Warped Void - Big Coin 8":           _has("E5 - Door B Key"),
+    # "The Warped Void - Blue Chest":           _c(_has("E5 - Door B Key"), _has("E5 - Door M Key"), _has("E5 - Door J Key")),
+    # "The Warped Void - Blue Key":             _c(_has("E5 - Door B Key"), _has("E5 - Door L Key"), _has("E5 - Door I Key")),
+    # E6 The East Crater: B (crater) -> the green chest room (green key,
+    # coin 6); C (red chest room) -> the Omodon room (coin 5), whose D -> the
+    # red chest room's right part (red chest).
+    "The East Crater - Green Chest":          _has("E6 - Door A Key"),
+    "The East Crater - Green Key":            _has("E6 - Door A Key"),
+    "The East Crater - Big Coin 6":           _has("E6 - Door A Key"),
+    "The East Crater - Big Coin 5":           _o(_has("E6 - Door C Key"), _c(_has("E6 - Door B Key"), _has("Zombie Form"))),
+    "The East Crater - Big Coin 4":           _o(_c(_has("E6 - Door C Key"), _has("E6 - Door B Key")), _has("Zombie Form")),
+    "The East Crater - Red Key":              _o(_c(_has("E6 - Door C Key"), _has("E6 - Door B Key")), _has("Zombie Form")),
+    "The East Crater - Red Chest":            _o(_c(_has("E6 - Door C Key"), _has("E6 - Door B Key")), _c(_has("Zombie Form"), _has("Fire Form"))),
+    "The East Crater - Door B Sign":          _has("E6 - Door C Key"),
+    # E7 Forest of Fear: E (lobby) -> the blue chest room (blue key, coin
+    # 5); D (green chest room) -> the red chest room (coins 3, 4), whose F ->
+    # the red key room (coin 6).
+    "Forest of Fear - Blue Chest":           _has("E7 - Door A Key"),
+    "Forest of Fear - Blue Key":             _has("E7 - Door A Key"),
+    "Forest of Fear - Big Coin 5":           _has("E7 - Door A Key"),
+    "Forest of Fear - Red Chest":            _has("E7 - Door C Key"),
+    "Forest of Fear - Big Coin 3":           _has("E7 - Door C Key"),
+    "Forest of Fear - Big Coin 4":           _has("E7 - Door C Key"),
+    "Forest of Fear - Door B Sign":          _has("E7 - Door C Key"),
+    "Forest of Fear - Red Key":              _c(_has("E7 - Door C Key"), _has("E7 - Door B Key")),
+    "Forest of Fear - Big Coin 6":           _c(_has("E7 - Door C Key"), _has("E7 - Door B Key")),
+}
 
 # ---------------------------------------------------------------------------
 # Main rule-setting function — called from WL3World.set_rules()
@@ -831,6 +1346,7 @@ def set_rules(world: "WL3World") -> None:
     key_logic   = {k: list(v) for k, v in KEY_RULES.items()}
     coin_logic   = {k: list(v) for k, v in COIN_RULES.items()}
     boss_logic = BOSS_RULES.copy()
+    coin_block_logic   = {k: list(v) for k, v in COIN_BLOCK_RULES.items()}
     
     # Difficulty Constants
     knowledge_checks = 1
@@ -858,6 +1374,7 @@ def set_rules(world: "WL3World") -> None:
         chest_logic["Above the Clouds"][red] = _o(_c(_has("High Jump Boots"), _has("Spiked Helmet")), can_bounce)
         chest_logic["Castle of Illusions"][green] = _o(has_grab_1, can_bounce)
         chest_logic["Castle of Illusions"][blue] = _o(has_grab_1, can_bounce)
+        chest_logic["The Warped Void"][green] = _o(_c(_has("Warp Removal Apparatus"),_o(has_grab_1,can_fly)),_c(has_key_cards,has_grab_1))
         chest_logic["The East Crater"][blue] = _c(_has("Pick Axe"), has_grab_1)
         key_logic["Out of the Woods"][red] = _o(can_pound_cracked_blocks, _has("Garlic"))
         key_logic["The Peaceful Village"][red] = None
@@ -870,6 +1387,7 @@ def set_rules(world: "WL3World") -> None:
         key_logic["The Big Bridge"][blue] = _c(_o(has_flippers_1, has_grab_1), _o(_has("Garlic"), can_fly))
         key_logic["Castle of Illusions"][red] = _o(_c(_o(_c(has_grab_1, has_sun_medallion), has_grab_2), _o(can_shake_screen, _has("High Jump Boots"))), can_bounce)
         key_logic["Castle of Illusions"][blue] = _c(_o(_has("Castle Brick"), has_vampire_2), can_pound_cracked_blocks, _o(has_grab_1, can_fly, _c(_has("Zombie Form"),can_bounce)))
+        key_logic["The Warped Void"][green] = _o(_c(_has("Warp Removal Apparatus"),_o(has_grab_1,can_bounce)),_c(has_key_cards,has_grab_1))
         key_logic["The East Crater"][blue] = _c(_has("Pick Axe"), has_grab_1)
         # Coins are 0 indexed, so one less than their counterparts on the level maps
         coin_logic["Out of the Woods"][0] = _o(_c(_has("High Jump Boots"), has_grab_1), can_fly)
@@ -896,9 +1414,15 @@ def set_rules(world: "WL3World") -> None:
         coin_logic["Castle of Illusions"][3] = _o(has_grab_2,can_bounce)
         coin_logic["Castle of Illusions"][5] = _c(_o(_has("Castle Brick"), has_vampire_2), _o(has_grab_1, can_fly, _has("Zombie Form")))
         coin_logic["Castle of Illusions"][6] = _c(_o(_has("Castle Brick"), has_vampire_2), _o(has_grab_1, can_fly, _has("Zombie Form")))        
+        coin_logic["The Warped Void"][0] = _o(_c(has_key_cards,has_grab_1),_c(can_fly,_has("Warp Removal Apparatus")))
+        coin_logic["The Warped Void"][3] = _o(_c(_has("Warp Removal Apparatus"),_o(has_grab_1,can_fly)),_c(has_key_cards,has_grab_1))
         coin_logic["The East Crater"][6] = _c(_has("Pick Axe"))
         coin_logic["The East Crater"][7] = _c(_has("Pick Axe"), has_grab_1)
         boss_logic["Yellow Belly"] = _c(_o(can_pound_solid_blocks, _has("Zombie Form")), _o(has_grab_1, can_jump_high), has_overalls_1)
+        coin_block_logic["The Vast Plain"][1] = _o(can_pound_cracked_blocks,_has("Zombie Form"))
+        coin_block_logic["A Town in Chaos"][0] = _c(_o(has_grab_2,can_kill_frogs),_o(can_shake_screen,can_fly))
+        coin_block_logic["A Town in Chaos"][1] = _c(_o(has_grab_2,can_kill_frogs),_o(_c(can_shake_screen,_has("High Jump Boots")),can_bounce))
+        coin_block_logic["The Grasslands"][2] = _c(_o(_has("Magic Seeds"), has_vampire_2), _o(can_pound_cracked_blocks, _has("Zombie Form")))
 
     if difficulty >= hard_logic:
         chest_logic["Out of the Woods"][green] = _o(has_storm_pouch,can_fly)
@@ -921,7 +1445,7 @@ def set_rules(world: "WL3World") -> None:
 
     # Override some level requirements if glitches are in logic (overwrites difficulty options, we assume glitched players can do most tricks)
     if glitches >= easy_glitches:
-        chest_logic["Bank of the Wild River"][green] = _o(has_flippers_2,_has("Flat Form"))
+        chest_logic["Bank of the Wild River"][green] = _o(has_flippers_2,_has("Flat Form"),_c(has_flippers_1,_has("Roll Form")))
         chest_logic["The Tidal Coast"][red] = _c(_o(has_flippers_1,_has("Flat Form")), has_grab_1)
         chest_logic["The Tidal Coast"][blue] = _c(_has("Garlic"),_o(_c(has_flippers_1,_has("Sapling of Growth")),_has("Flat Form")))
         chest_logic["Sea Turtle Rocks"][grey] = _c(can_pound_cracked_blocks,_has("Spiked Helmet"),_o(has_flippers_1,_c(can_fly,_has("Flat Form"))))
@@ -934,7 +1458,7 @@ def set_rules(world: "WL3World") -> None:
         chest_logic["The Grasslands"][green] = _o(_c(_o(_has("Flute"),can_fly,_has("High Jump Boots")),_o(has_flippers_1,_c(_has("Flat Form"),_has("Puffy Form")))))
         chest_logic["The Big Bridge"][red] = _c(_o(has_flippers_1,_has("Flat Form")),_o(can_pound_cracked_blocks,_has("Zombie Form")))
         chest_logic["The Big Bridge"][blue] = _c(_has("Scepter"),_o(_has("Flat Form"),has_flippers_1),_o(_c(_has("Garlic"),_has("Spiked Helmet")),_has("Puffy Form")))
-        chest_logic["The Steep Canyon"][green] = _c(_has("Foot of Stone"),_o(has_flippers_2,_has("Flat Form")),_o(can_shake_screen,can_fly))
+        chest_logic["The Steep Canyon"][green] = _c(_has("Foot of Stone"),_o(has_flippers_2,_has("Flat Form"),_c(_has("Roll Form"),has_flippers_1)),_o(can_shake_screen,can_fly))
         chest_logic["The Steep Canyon"][blue] = _c(_has("Rust Spray"), _o(can_pound_cracked_blocks, _has("Zombie Form"), _c(_has("Flat Form"), _has("Spiked Helmet"))))
         chest_logic["Cave of Flames"][blue] = _c(_o(_has("Rust Spray"),_c(_has("Flat Form"),_has("Bouncy Form"))),_o(_c(has_grab_1,_has("High Jump Boots")),can_bounce))
         chest_logic["Above the Clouds"][blue] = _c(_has("Scissors"),_has("Full Moon Gong"),_o(_c(_has("High Jump Boots"),can_shake_screen,has_grab_1),_c(can_jump_high,_has("Flat Form"),_has("Spiked Helmet"))))
@@ -942,17 +1466,17 @@ def set_rules(world: "WL3World") -> None:
         chest_logic["The Frigid Sea"][green] = _c(_has("Scepter"),_o(has_flippers_1,_has("Flat Form")))
         chest_logic["The Frigid Sea"][blue] = _o(has_sun_medallion,has_flippers_2,_has("Flat Form"))
         key_logic["Desert Ruins"][green] = _o(_c(_has("Spiked Helmet"), _o(can_pound_cracked_blocks, _has("Flat Form"))))
-        key_logic["Bank of the Wild River"][green] = _o(has_flippers_2,_has("Flat Form"))
+        key_logic["Bank of the Wild River"][green] = _o(has_flippers_2,_has("Flat Form"),_c(has_flippers_1,_has("Roll Form")))
         key_logic["The Tidal Coast"][blue] = _c(_has("Garlic"),_o(_c(has_flippers_1,_has("Sapling of Growth")),_has("Flat Form")))
         key_logic["Sea Turtle Rocks"][red] = _c(_has("Scepter"), can_pound_cracked_blocks, _o(has_flippers_1,_has("Flat Form")))
         key_logic["The Volcano's Base"][green] = _c(_o(_has("Truck Wheel"), can_fly), _o(has_flippers_1,_has("Flat Form")))
-        key_logic["The Volcano's Base"][blue] = _c(_o(_has("Foot of Stone"),_has("Roll Form"),_c(_has("Flat Form"),_has("Spiked Helmet"))),_o(_has("Flat Form"),has_flippers_2,_c(has_flippers_1,_has("Spiked Helmet"))))
+        key_logic["The Volcano's Base"][blue] = _c(_o(_has("Foot of Stone"),_has("Roll Form"),_c(_has("Flat Form"),_has("Spiked Helmet"))),_o(_has("Flat Form"),has_flippers_2,_c(has_flippers_1,_o(_has("Spiked Helmet"),_has("Roll Form")))))
         key_logic["The Pool of Rain"][blue] = _c(_o(has_flippers_1,_has("Flat Form")),_has("Air Pump"))
         key_logic["Beneath the Waves"][blue] = _c(_o(has_flippers_1,_has("Flat Form")), has_chemicals)
         key_logic["The Big Bridge"][red] = _c(_o(has_flippers_1,_has("Flat Form")),_o(can_pound_cracked_blocks,_has("Zombie Form")))
         key_logic["The Big Bridge"][green] = _c(_o(has_flippers_1,_has("Flat Form")),has_grab_1,_o(can_pound_cracked_blocks,_has("Zombie Form")))
         key_logic["The Big Bridge"][blue] = _c(_o(has_flippers_1,_has("Flat Form")), _o(_has("Garlic"), can_fly))
-        key_logic["The Steep Canyon"][green] = _c(_has("Foot of Stone"),_o(has_flippers_2,_has("Flat Form")),_o(can_shake_screen,can_fly))
+        key_logic["The Steep Canyon"][green] = _c(_has("Foot of Stone"),_o(has_flippers_2,_has("Flat Form"),_c(_has("Roll Form"),has_flippers_1)),_o(can_shake_screen,can_fly))
         key_logic["The Steep Canyon"][blue] = _c(_has("Rust Spray"), _o(can_pound_cracked_blocks, _has("Zombie Form"), _c(_has("Flat Form"), _has("Spiked Helmet"))))
         key_logic["Cave of Flames"][grey] = _o(has_grab_1, _has("Roll Form"),_c(_has("Flat Form"), _has("Spiked Helmet")))
         key_logic["Cave of Flames"][blue] = _c(_o(_has("Rust Spray"),_c(_has("Flat Form"),_has("Bouncy Form"))),_o(_c(has_grab_1,_has("High Jump Boots")),can_bounce))
@@ -964,16 +1488,17 @@ def set_rules(world: "WL3World") -> None:
         coin_logic["The Peaceful Village"][1] = _o(_c(can_pound_large_solid_blocks,_has("Spiked Helmet")),_c(_has("Roll Form"),_o(_has("Fat Form"),_has("Snowman Form"))))
         coin_logic["The Vast Plain"][4] = _o(has_flippers_1,_has("Zombie Form"),_has("Flat Form"))
         coin_logic["Bank of the Wild River"][0] = _o(has_flippers_1,can_fly,_has("Flat Form"))
-        coin_logic["Bank of the Wild River"][1] = _o(has_flippers_2,_has("Flat Form"))
-        coin_logic["Bank of the Wild River"][2] = _o(has_flippers_2,_has("Flat Form"))
-        coin_logic["Bank of the Wild River"][3] = _o(has_flippers_2,_has("Flat Form"))
+        coin_logic["Bank of the Wild River"][1] = _o(has_flippers_2,_has("Flat Form"),_c(has_flippers_1,_has("Roll Form")))
+        coin_logic["Bank of the Wild River"][2] = _o(has_flippers_2,_has("Flat Form"),_c(has_flippers_1,_has("Roll Form")))
+        coin_logic["Bank of the Wild River"][3] = _o(has_flippers_2,_has("Flat Form"),_c(has_flippers_1,_has("Roll Form")))
         coin_logic["The Tidal Coast"][4] = _c(_o(has_flippers_1,_has("Flat Form")), has_grab_1)
+        coin_logic["The Tidal Coast"][5] = _c(_o(_c(has_flippers_1,_o(_has("Spiked Helmet"),_has("Roll Form"))),_has("Flat Form")),has_grab_1)
         coin_logic["The Tidal Coast"][6] = _c(_has("Garlic"),_o(_c(has_flippers_1,_has("Sapling of Growth")),_has("Flat Form")))
         coin_logic["The Tidal Coast"][7] = _c(_has("Garlic"),_o(_c(has_flippers_1,_has("Sapling of Growth")),_has("Flat Form")))
         coin_logic["Desert Ruins"][2] = _c(_o(can_pound_solid_blocks, _has("Zombie Form")), _o(has_grab_1, can_bounce), _o(has_overalls_1,_c(_has("Spiked Helmet"), _has("Flat Form"))))
         coin_logic["The Volcano's Base"][7] = _c(_o(_has("Foot of Stone"),_has("Roll Form"),_c(_has("Flat Form"),_has("Spiked Helmet"))),_o(_has("Flat Form"),has_flippers_1))
         coin_logic["The Pool of Rain"][1] = _o(has_flippers_1,_has("Flat Form"))
-        coin_logic["The Pool of Rain"][2] = _o(has_flippers_2,_has("Flat Form"))
+        coin_logic["The Pool of Rain"][2] = _o(has_flippers_2,_has("Flat Form"),_c(_has("Roll Form"),has_flippers_1))
         coin_logic["The Pool of Rain"][7] = _c(_o(has_flippers_1,_has("Flat Form")),_has("Air Pump"))
         coin_logic["Beneath the Waves"][4] = _c(has_chemicals,_o(has_flippers_1,_has("Flat Form")),_o(has_grab_2,can_pass_spikes,can_fly))
         coin_logic["Sea Turtle Rocks"][4] = _c(can_pound_cracked_blocks,_has("Spiked Helmet"),_o(has_flippers_1,_c(can_fly,_has("Flat Form"))))
@@ -984,18 +1509,21 @@ def set_rules(world: "WL3World") -> None:
         coin_logic["The Big Bridge"][5] = _c(_has("Scepter"),_o(_has("Flat Form"),has_flippers_1),_o(_c(_has("Garlic"),_has("Spiked Helmet")),_has("Puffy Form")))
         coin_logic["The Big Bridge"][6] = _c(_o(has_flippers_1,_has("Flat Form")),_o(can_pound_cracked_blocks,_has("Zombie Form")),_o(can_shake_screen,can_fly))
         coin_logic["The Big Bridge"][7] = _c(_o(has_flippers_1,_has("Flat Form")),_o(_c(_has("Garlic"),_o(can_shake_screen,can_bounce)),can_fly))
-        coin_logic["The Steep Canyon"][3] = _c(_has("Foot of Stone"),_o(has_flippers_2,_has("Flat Form")),_o(can_shake_screen,can_fly))
-        coin_logic["The Steep Canyon"][4] = _c(_has("Foot of Stone"),_o(has_flippers_2,_has("Flat Form")),_o(can_shake_screen,can_fly))
-        coin_logic["The Steep Canyon"][5] = _c(_has("Foot of Stone"),_o(has_flippers_2,_has("Flat Form")),_o(can_shake_screen,can_fly))
+        coin_logic["The Steep Canyon"][3] = _c(_has("Foot of Stone"),_o(has_flippers_2,_has("Flat Form"),_c(_has("Roll Form"),has_flippers_1)),_o(can_shake_screen,can_fly))
+        coin_logic["The Steep Canyon"][4] = _c(_has("Foot of Stone"),_o(has_flippers_2,_has("Flat Form"),_c(_has("Roll Form"),has_flippers_1)),_o(can_shake_screen,can_fly))
+        coin_logic["The Steep Canyon"][5] = _c(_has("Foot of Stone"),_o(has_flippers_2,_has("Flat Form"),_c(_has("Roll Form"),has_flippers_1)),_o(can_shake_screen,can_fly))
         coin_logic["The Steep Canyon"][6] = _c(_has("Rust Spray"), _o(can_pound_cracked_blocks, _has("Zombie Form"), _c(_has("Flat Form"), _has("Spiked Helmet"))))
         coin_logic["Cave of Flames"][5] = _c(_o(_has("Rust Spray"),_c(_has("Flat Form"),_has("Bouncy Form"))),can_pound_cracked_blocks,has_grab_1,can_jump_high)
         coin_logic["Cave of Flames"][6] = _c(_o(_has("Rust Spray"),_c(_has("Flat Form"),_has("Bouncy Form"))),can_pound_cracked_blocks,has_grab_1,can_jump_high)
         coin_logic["Cave of Flames"][7] = _c(_o(_has("Rust Spray"),_c(_has("Flat Form"),_has("Bouncy Form"))),can_pound_cracked_blocks,_o(_c(has_grab_1,_has("High Jump Boots")),can_bounce))
-        coin_logic["The Frigid Sea"][1] = _o(has_sun_medallion,has_flippers_2,_has("Flat Form"))
+        coin_logic["The Frigid Sea"][1] = _o(has_sun_medallion,has_flippers_2,_has("Flat Form"),_c(_has("Roll Form"),has_flippers_1))
         coin_logic["The Frigid Sea"][4] = _c(_has("Scepter"),_o(has_flippers_1,_has("Flat Form")))
         coin_logic["The Frigid Sea"][5] = _c(_has("Scepter"),_o(has_flippers_1,_has("Flat Form")),_has("Spiked Helmet"),_has("High Jump Boots"))
         coin_logic["The Frigid Sea"][6] = _c(_has("Scepter"),_o(has_flippers_1,_has("Flat Form")))
         coin_logic["The Frigid Sea"][7] = _o(has_sun_medallion,has_flippers_2,_has("Flat Form"))
+        coin_block_logic["The Volcano's Base"][2] = _c(_o(_has("Foot of Stone"),_has("Roll Form"),_c(_has("Flat Form"),_has("Spiked Helmet"))),_o(_has("Flat Form"),has_flippers_1),has_grab_1)
+        coin_block_logic["A Town in Chaos"][1] = _c(_o(has_grab_2,can_kill_frogs),_o(_c(can_shake_screen,_has("High Jump Boots")),can_bounce,_c(_has("Flat Form"),_has("Spiked Helmet"))))
+        coin_block_logic["Beneath the Waves"][1] = _c(_o(has_flippers_1,_has("Flat Form")), has_chemicals)
     if glitches >= all_glitches:
         chest_logic["The Peaceful Village"][red] = None
         chest_logic["The Peaceful Village"][green] = _o(can_pound_cracked_blocks,_has("Zombie Form"))
@@ -1011,16 +1539,19 @@ def set_rules(world: "WL3World") -> None:
         key_logic["A Town in Chaos"][green] = _c(_o(has_grab_2,can_kill_frogs),_o(can_shake_screen,_has("Spiked Helmet"),can_fly),_has("High Jump Boots"))
         key_logic["Cave of Flames"][red] = None
         key_logic["Castle of Illusions"][red] = _o(can_shake_screen,can_jump_high)
-        coin_logic["The Peaceful Village"][3] = _o(_has("Zombie Form"),can_pound_cracked_blocks)
-        coin_logic["The Peaceful Village"][4] = None
         # Coins are 0 indexed, so one less than their counterparts on the level maps
         coin_logic["The Peaceful Village"][3] = _o(_has("Zombie Form"),can_pound_cracked_blocks)
+        coin_logic["The Peaceful Village"][4] = None
+        coin_logic["The Peaceful Village"][3] = _o(_has("Zombie Form"),can_pound_cracked_blocks)
+        coin_logic["Castle of Illusions"][1] = can_jump_high
+        coin_logic["Castle of Illusions"][2] = _o(can_jump_high,can_shake_screen)
     if glitches >= easy_glitches and difficulty >= knowledge_checks:
         key_logic["Desert Ruins"][green] = _o(_c(_has("Spiked Helmet"), _o(can_pound_cracked_blocks, _has("Flat Form"))), _has("Garlic"), _has("Roll Form"))
         chest_logic["The Big Bridge"][green] = _c(_o(has_flippers_1,_has("Flat Form")),_o(has_grab_1,can_fly,can_shake_screen),_o(can_pound_cracked_blocks,_has("Zombie Form")))
         key_logic["The Big Bridge"][blue] = _c(_o(has_flippers_1,_has("Flat Form"),has_grab_1), _o(_has("Garlic"), can_fly))
         coin_logic["The Big Bridge"][7] = _c(_o(has_flippers_1,_has("Flat Form"),has_grab_1),_o(_c(_has("Garlic"),_o(can_shake_screen,can_bounce)),can_fly))
-        coin_logic["Beneath the Waves"][4] = _c(has_chemicals,_o(has_flippers_1,_has("Flat Form")),_o(_c(can_shake_screen,has_grab_1),has_grab_2,can_pass_spikes,can_fly))
+        coin_logic["Beneath the Waves"][4] = _c(has_chemicals,_o(has_flippers_1,_has("Flat Form")),_o(_c(can_shake_screen,has_grab_1),has_grab_2,can_pass_spikes,can_fly))  
+        coin_block_logic["The Volcano's Base"][2] = _c(_o(_has("Foot of Stone"),_has("Roll Form"),_c(_has("Flat Form"),_has("Spiked Helmet"))),_o(_has("Flat Form"),has_flippers_1))
     if glitches >= easy_glitches and difficulty >= hard_logic:
         coin_logic["Out of the Woods"][3] = _o(has_flippers_2,has_storm_pouch,can_fly,_has("Flat Form"))
         chest_logic["Beneath the Waves"][red] = _c(_o(has_flippers_1,_has("Flat Form")))
@@ -1028,7 +1559,10 @@ def set_rules(world: "WL3World") -> None:
         chest_logic["Beneath the Waves"][blue] = _c(_o(has_flippers_1,_has("Flat Form")),_o(has_grab_1,_has("Fat Form")))
         
     if world.options.enemizer:
+        add_tf(key_logic["Out of the Woods"], blue, can_bounce)
+        add_tf(chest_logic["Out of the Woods"], blue, can_bounce)
         add_tf(coin_logic["Out of the Woods"], 1, _has("Fire Form"), can_pound_solid_blocks)
+        add_tf(coin_logic["Out of the Woods"], 2, _has("Puffy Form"))
         add_tf(coin_logic["Out of the Woods"], 4, can_bounce)
         add_tf(coin_logic["Out of the Woods"], 6, _has("Flat Form"), _has("Roll Form"))
         add_tf(coin_logic["Out of the Woods"], 7, _has("Fat Form"), _has("Zombie Form"))
@@ -1076,7 +1610,7 @@ def set_rules(world: "WL3World") -> None:
         add_tf(chest_logic["A Town in Chaos"], red, _has("Zombie Form")) 
         add_tf(chest_logic["A Town in Chaos"], green, can_fly) 
         add_tf(key_logic["A Town in Chaos"], green, _has("Fat Form"))
-        add_tf(coin_logic["A Town in Chaos"], 3, _has("Zombie Form"), can_bounce)
+        coin_logic["A Town in Chaos"][3] = _c(_has("Zombie Form"), _o(can_bounce, _has("Spiked Helmet")))
         add_tf(coin_logic["A Town in Chaos"], 7, _has("Bouncy Form"), _has("Puffy Form"))
         add_tf(chest_logic["Beneath the Waves"], green, _has("Yarn Form"), _has("Roll Form"))
         add_tf(chest_logic["Beneath the Waves"], blue, _has("Fat Form"))
@@ -1118,8 +1652,8 @@ def set_rules(world: "WL3World") -> None:
         add_tf(coin_logic["Cave of Flames"], 5, can_bounce)
         add_tf(coin_logic["Cave of Flames"], 6, can_bounce)
         add_tf(coin_logic["Cave of Flames"], 7, can_bounce)
-        add_tf(chest_logic["Above the Clouds"], green, _has("Zombie Form"))
         add_tf(chest_logic["Above the Clouds"], blue, can_bounce, _has ("Roll Form"))
+        add_tf(key_logic["Above the Clouds"], green, _has("Zombie Form"))
         add_tf(coin_logic["Above the Clouds"], 6, _has("Zombie Form"))
         add_tf(coin_logic["Above the Clouds"], 7, _has("Zombie Form"))
         add_tf(chest_logic["The Stagnant Swamp"], blue, can_fly)
@@ -1238,7 +1772,7 @@ def set_rules(world: "WL3World") -> None:
             add_tf(coin_logic["The Steep Canyon"], 7, _has("Fire Form"), _has("Roll Form"), _c(_has("Spiked Helmet"),_has("Flat Form")))
 
         if glitches < all_glitches:
-            key_logic["Out of the Woods"][green] = can_bounce
+            add_tf(key_logic["Out of the Woods"], green, can_bounce)
 
         if difficulty >= knowledge_checks and glitches < easy_glitches:
             add_tf(key_logic["The Vast Plain"], red, _has("Puffy Form"), _has("Roll Form"))
@@ -1349,6 +1883,214 @@ def set_rules(world: "WL3World") -> None:
                 mw.get_location(loc_name, player).access_rule = \
                     lambda state, r=coin_rule: r(state, player)
 
+    # Coin Blocksanity — gated by level entry only for now. Each of the 44
+    # blocks' exact in-room reachability (whether it needs a specific
+    # breaking ability, flight, swimming, etc. beyond "the level is
+    # accessible") is left to logic refinement later — same deferred
+    # split as the rest of this project's detailed per-location rules.
+    if world.options.coin_blocksanity:
+        from .locations import COIN_BLOCK_LOCATION_TABLE
+        for loc_name, loc_data in COIN_BLOCK_LOCATION_TABLE.items():
+            level_rule = level_rules.get(loc_data.level_name)
+            coin_block_rules_for_level = coin_block_logic.get(loc_data.level_name)
+            coin_block_rule = coin_block_rules_for_level[loc_data.block_index] if coin_block_rules_for_level else None
+            if level_rule is not None and coin_block_rule is not None:
+                mw.get_location(loc_name, player).access_rule = \
+                    lambda state, lr=level_rule, cbr=coin_block_rule: lr(state, player) and cbr(state, player)
+            elif level_rule is not None:
+                mw.get_location(loc_name, player).access_rule = \
+                    lambda state, r=level_rule: r(state, player)
+            elif coin_block_rule is not None:
+                mw.get_location(loc_name, player).access_rule = \
+                    lambda state, r=coin_block_rule: r(state, player)
+
+    # Door signposts stand outside their door: reachable with the level,
+    # unless the door is deeper in, where its sign takes the rule of a
+    # location behind that door (set above; the door rules come below), or
+    # the level's plus the chest logic of the chest behind it (not its key)
+    # and any door key on the way there.
+    from .locations import DOOR_SIGN_LOCATION_TABLE
+    sign_rule_from = {
+        "The Peaceful Village - Door F Sign": "The Peaceful Village - Green Key",
+    }
+    sign_chest_area = {
+        "The Vast Plain - Door A Sign": (green, None),
+        "The Vast Plain - Door B Sign": (blue, None),
+        "Bank of the Wild River - Door F Sign": (green, None),
+        "Bank of the Wild River - Door G Sign": (green, "N4 - Door F Key"),
+        "Forest of Fear - Door C Sign": (green, None),
+        "Forest of Fear - Door B Sign": (red, "E7 - Door C Key"),
+        "Castle of Illusions - Door F Sign": (green, "E3 - Door C Key"),
+        "Castle of Illusions - Door E Sign": (blue, "E3 - Door D Key"),
+        "The Frigid Sea - Door B Sign": (green, None),
+        "The Frigid Sea - Door E Sign": (green, "E2 - Door B Key"),
+        # in the water before their doors: the swim there is the chest's
+        "The Tidal Coast - Door D Sign": (red, None),
+        "The Tidal Coast - Door E Sign": (blue, "N5 - Door A Key"),
+        # E5 card room (reached like the blue chest, through K)
+    #     "The Warped Void - Door K Sign": (blue, "E5 - Door B Key"),
+    #     "The Warped Void - Door L Sign": (blue, "E5 - Door B Key"),
+    #     "The Warped Void - Door M Sign": (blue, "E5 - Door B Key"),
+    }
+    # A-D's signposts are out when their door is: breaking in is what their
+    # room's own logic asks for first.
+    # signposts past another locked door: the level plus those keys
+    sign_needs_keys = {
+        "Out of the Woods - Door B Sign": _o(_has("Zombie Form"), has_overalls_1),
+        "The Peaceful Village - Door E Sign": _o(can_jump_high, _has("Flute")),
+        "The Peaceful Village - Door D Sign": _o(can_jump_high, _has("Flute")),
+        "The Tidal Coast - Door H Sign": _has("N5 - Door B Key"),
+        "The Tidal Coast - Door F Sign": _c(_has("N5 - Door B Key"), _o(_has("N5 - Door H Key"), _c(_has("N5 - Door I Key"), can_fly))),
+        "The Tidal Coast - Door I Sign": _c(_has("N5 - Door B Key"), _o(_c(_has("N5 - Door H Key"), _has("N5 - Door F Key")), can_fly)),
+        # B's door is only there once the Scepter clears the water; G's
+        # signpost is in the dark room, past C, where the door wants the scope
+        "Sea Turtle Rocks - Door C Sign": _has("Scepter"),
+        "Sea Turtle Rocks - Door D Sign": _c(_has("N6 - Door A Key"), _has("Night Vision Scope"), can_pound_solid_blocks, can_jump_high),
+        "The Volcano's Base - Door C Sign": _has("W2 - Door A Key"),
+        "The Volcano's Base - Door D Sign": _has("W2 - Door A Key"),
+        "The Pool of Rain - Door A Sign": has_flippers_1,
+        "The Pool of Rain - Door E Sign": _c(_has("W3 - Door A Key"), has_flippers_1),
+        "A Town in Chaos - Door D Sign": _has("W4 - Door B Key"),
+        "A Town in Chaos - Door G Sign": _c(_has("W4 - Door B Key"), _has("W4 - Door D Key")),
+        "A Town in Chaos - Door J Sign": _has("W4 - Door C Key"),
+        "A Town in Chaos - Door K Sign": _has("W4 - Door C Key"),
+        "A Town in Chaos - Door L Sign": _has("W4 - Door C Key"),
+        "A Town in Chaos - Door H Sign": _has("W4 - Door A Key"),
+        "A Town in Chaos - Door I Sign": _c(_has("W4 - Door A Key"), _has("W4 - Door H Key")),
+        "Beneath the Waves - Door G Sign": _has("W5 - Door A Key"),
+        "Beneath the Waves - Door F Sign": _has("W5 - Door A Key"),
+        "Beneath the Waves - Door E Sign": _has("W5 - Door A Key"),
+        "The Grasslands - Door I Sign": s1_trunk,
+        "The Grasslands - Door H Sign": _has("S1 - Door F Key"),
+        "Cave of Flames - Door D Sign": _c(_has("S5 - Door C Key"), _has("Rust Spray")),
+        "The Stagnant Swamp - Door A Sign": _has("Foot of Stone"),
+        "The East Crater - Door B Sign": _has("E6 - Door C Key"),
+        "Desert Ruins - Door I Sign": _has("W1 - Door D Key"),
+        "Desert Ruins - Door F Sign": _has("W1 - Door A Key"),
+        "Desert Ruins - Door E Sign": _has("W1 - Door A Key"),
+        "Desert Ruins - Door H Sign": _c(_has("W1 - Door A Key"), _has("W1 - Door E Key")),
+        "Desert Ruins - Door G Sign": _c(_has("W1 - Door A Key"), _has("W1 - Door E Key"), _has("W1 - Door H Key")),
+        # E5: the card room's K door is up by the Para-Goom (blue chest's
+        # logic); the hub's left part takes the apparatus or K -> L
+    #     "The Warped Void - Door O Sign": _has("E5 - Door A Key"),
+    #     "The Warped Void - Door D Sign": _c(_has("E5 - Door A Key"), _has("E5 - Door O Key")),
+    #     "The Warped Void - Door N Sign": _c(_has("E5 - Door A Key"), _has("E5 - Door O Key"), _has("E5 - Door D Key")),
+    #     "The Warped Void - Door C Sign": _o(_has("Warp Removal Apparatus"),
+    #                                        _c(has_key_cards, has_grab_1, _has("E5 - Door B Key"), _has("E5 - Door K Key"))),
+    #     "The Warped Void - Door F Sign": _c(_has("E5 - Door C Key"), _o(_has("Warp Removal Apparatus"),
+    #                                        _c(has_key_cards, has_grab_1, _has("E5 - Door B Key"), _has("E5 - Door K Key")))),
+    #     "The Warped Void - Door J Sign": _c(_o(_c(has_key_cards, has_grab_1), _c(_has("Warp Removal Apparatus"), can_fly)),
+    #                                        _has("E5 - Door B Key"), _has("E5 - Door M Key")),
+    #     "The Warped Void - Door I Sign": _c(_o(_c(has_key_cards, has_grab_1), _c(_has("Warp Removal Apparatus"), can_fly)),
+    #                                        _has("E5 - Door B Key"), _has("E5 - Door L Key")),
+        "The Tidal Coast - Door F Sign": _has("N5 - Door B Key"),
+    }
+    sign_logic_from = {
+        "Bank of the Wild River - Door B Sign": (chest_logic, red),
+        "Bank of the Wild River - Door C Sign": (coin_logic, 6),
+        "Bank of the Wild River - Door D Sign": (coin_logic, 5),
+        "Bank of the Wild River - Door E Sign": (key_logic, red),
+        "Beneath the Waves - Door D Sign": (coin_logic, 2),
+        "Beneath the Waves - Door C Sign": (coin_logic, 2),
+        "The West Crater - Door A Sign": (chest_logic, green),
+        "The West Crater - Door C Sign": (chest_logic, blue),
+        "The Big Bridge - Door B Sign": (key_logic, blue),
+        "The Big Bridge - Door A Sign": (chest_logic, blue),
+        "Cave of Flames - Door C Sign": (chest_logic, blue),
+        "Above the Clouds - Door D Sign": (chest_logic, green),
+        "Above the Clouds - Door C Sign": (chest_logic, blue),
+        "Castle of Illusions - Door G Sign": (coin_logic, 3),
+        "The Colossal Hole - Door B Sign": (chest_logic, blue),
+        "The Volcano's Base - Door G Sign": (chest_logic, blue),
+        "The Volcano's Base - Door B Sign": (key_logic, blue),
+    #     "The Warped Void - Door B Sign": (chest_logic, blue),
+    }
+    locked_doors = bool(world.options.locked_doors)  # off: no signs, no door rules
+    for loc_name, loc_data in (DOOR_SIGN_LOCATION_TABLE.items() if locked_doors else ()):
+        if loc_name in sign_rule_from:
+            mw.get_location(loc_name, player).access_rule = \
+                mw.get_location(sign_rule_from[loc_name], player).access_rule
+            continue
+        level_rule = level_rules.get(loc_data.level_name)
+        if loc_name in sign_needs_keys:
+            mw.get_location(loc_name, player).access_rule = \
+                lambda state, r=level_rule, k=sign_needs_keys[loc_name]: \
+                (r is None or r(state, player)) and k(state, player)
+            continue
+        if loc_name in sign_logic_from:
+            table, index = sign_logic_from[loc_name]
+            area = table[loc_data.level_name][index]
+            mw.get_location(loc_name, player).access_rule = \
+                lambda state, r=level_rule, a=area: \
+                (r is None or r(state, player)) and (a is None or a(state, player))
+            continue
+        if loc_name in sign_chest_area:
+            colour, door_key = sign_chest_area[loc_name]
+            area = chest_logic[loc_data.level_name][colour]
+            mw.get_location(loc_name, player).access_rule = \
+                lambda state, r=level_rule, a=area, k=door_key: \
+                (r is None or r(state, player)) and (a is None or a(state, player)) \
+                and (k is None or state.has(k, player))
+            continue
+        if level_rule is not None:
+            mw.get_location(loc_name, player).access_rule = \
+                lambda state, r=level_rule: r(state, player)
+
+    # More that a signpost needs on top of the rule it got above (from the
+    # 2026-11-18 logic review): a rule, or (table, index) for the logic of a
+    # chest / key / coin in the sign's level.
+    sign_also = {
+        "Bank of the Wild River - Door A Sign": [_o(can_fly, _has("Air Pump"))],
+        "The Tidal Coast - Door F Sign": [(chest_logic, green)],
+        "The Tidal Coast - Door H Sign": [(chest_logic, green)],
+        "The Tidal Coast - Door I Sign": [(chest_logic, green)],
+        "Sea Turtle Rocks - Door A Sign": [can_pound_solid_blocks],
+        "Desert Ruins - Door E Sign": [_o(has_overalls_2, _has("Zombie Form"))],
+        "The Pool of Rain - Door C Sign": [(chest_logic, grey)],
+        # Prince Froggy stands before it
+        "A Town in Chaos - Door C Sign": [_o(has_grab_2, can_kill_frogs)],
+        "A Town in Chaos - Door G Sign": [(chest_logic, red)],
+        "Beneath the Waves - Door A Sign": [has_flippers_1],
+        "Beneath the Waves - Door B Sign": [_has("High Jump Boots")],
+        "Beneath the Waves - Door E Sign": [(coin_logic, 1)],
+        "Beneath the Waves - Door F Sign": [(coin_logic, 1)],
+        "Beneath the Waves - Door G Sign": [(coin_logic, 1)],
+        # coin 8's logic without the grab
+        "The West Crater - Door B Sign": [_o(can_pound_cracked_blocks, _has("Yarn Form"))],
+        "The Grasslands - Door D Sign": [_o(can_jump_high, _has("Flute"))],
+        "The Grasslands - Door E Sign": [_o(can_jump_high, _has("Flute"))],
+        "The Grasslands - Door F Sign": [can_jump_high],
+        "The Grasslands - Door G Sign": [_has("Magic Seeds")],
+        "The Big Bridge - Door C Sign": [(key_logic, red)],
+        "The Big Bridge - Door D Sign": [(chest_logic, green)],
+        "The Big Bridge - Door E Sign": [_o(can_pound_cracked_blocks, _has("Zombie Form")), has_flippers_1],
+        "Tower of Revival - Door B Sign": [(key_logic, blue)],
+        "Cave of Flames - Door A Sign": [(key_logic, red)],
+        "Cave of Flames - Door D Sign": [(coin_logic, 6)],
+        "The Frigid Sea - Door A Sign": [_o(can_fly, has_grab_1)],
+        "The Frigid Sea - Door C Sign": [(key_logic, red)],
+        # E3's doors are a chain: each sign needs the keys before it
+        "Castle of Illusions - Door B Sign": [e3_a],
+        "Castle of Illusions - Door C Sign": [e3_a, _has("E3 - Door B Key")],
+        "Castle of Illusions - Door D Sign": [e3_a, _has("E3 - Door B Key"), _has("E3 - Door C Key")],
+        "Castle of Illusions - Door F Sign": [e3_a, _has("E3 - Door B Key")],
+        "Castle of Illusions - Door E Sign": [e3_a, _has("E3 - Door B Key"), _has("E3 - Door C Key")],
+        # green chest logic without Fire Form; blue key logic without the jump
+        "The Colossal Hole - Door A Sign": [_o(has_sun_medallion, can_jump_high)],
+        "The Colossal Hole - Door C Sign": [_has("Explosive Plunger Box")],
+        "The Colossal Hole - Door D Sign": [_has("Garlic")],
+        "The East Crater - Door A Sign": [has_grab_1],
+        "The East Crater - Door B Sign": [(coin_logic, 3)],
+        "The East Crater - Door C Sign": [(chest_logic, red)],
+    }
+    for loc_name, extras in (sign_also.items() if locked_doors else ()):
+        loc = mw.get_location(loc_name, player)
+        for extra in extras:
+            rule = extra[0][loc_name.split(" - ")[0]][extra[1]] if isinstance(extra, tuple) else extra
+            if rule is not None:
+                loc.access_rule = (lambda state, old=loc.access_rule, r=rule:
+                                   old(state) and r(state, player))
+
     # Boss defeats — reuse each boss's existing chest access rule. Boss chest
     # locations always live in LOCATION_TABLE (they're regular chest slots
     # from the level's grey/red/green/blue set), so we can look up the
@@ -1368,8 +2110,81 @@ def set_rules(world: "WL3World") -> None:
                 mw.get_location(loc_name, player).access_rule = \
                     lambda state, r=boss_rule: r(state, player)
 
-    # Shop item filter — reject coin bundles (ex-crests). No point
-    # spending coins to buy more coins.
+    # What it takes to beat each boss, as one rule: its level open, its own
+    # fight rule (boss_logic: BOSS_RULES with the difficulty, glitch and
+    # transformation changes made above) and, with Locked Doors, the door
+    # keys on the way to it (the DOOR_RULES entry of its boss-defeat check).
+    # Used by the bosses win condition and by the tracker's boss events,
+    # so both agree with the boss-defeat checks.
+    def _boss_fight(data):
+        parts = [r for r in (
+            level_rules.get(data.level_name),
+            boss_logic.get(data.boss_name),
+            DOOR_RULES.get(f"{data.boss_name} - Defeated") if locked_doors else None,
+        ) if r is not None]
+        return lambda state: all(r(state, player) for r in parts)
+
+    boss_fights = {data.boss_name: _boss_fight(data) for data in BOSS_DEFEAT_LOCATION_TABLE.values()}
+
+    # Universal Tracker only: a seed won by beating bosses, without the Boss
+    # Defeats checks, still wants to show which bosses are in reach. Each
+    # boss gets a "deferred event" (UT docs, map-integration.md): an event
+    # in a region of its own behind the boss's rule (boss_fights, the
+    # same rule the boss-defeat check would have), with a rule of its own
+    # that is False until the game client reports the boss beaten
+    # (WL3World.reconnect_found_entrances). On the map (the row of boss
+    # pictures on the overworld, and beside the boss's chest in its level)
+    # that reads: red = can't beat it yet, green = can, grey = beaten.
+    # Nothing here exists in a real generation.
+    from .options import VictoryCondition as _VC
+    if (getattr(mw, "generation_is_fake", False)
+            and int(world.options.victory_condition) == _VC.option_bosses
+            and not world.options.boss_defeats
+            and getattr(mw, "enforce_deferred_connections", "off") != "off"):
+        from BaseClasses import Item, ItemClassification, Location, Region
+        for loc_data in BOSS_DEFEAT_LOCATION_TABLE.values():
+            boss = loc_data.boss_name
+            fight = Region(f"{boss} Fight", player, mw)
+            mw.regions.append(fight)
+            event = Location(player, boss_event_name(boss), None, fight)
+            event.access_rule = lambda state: False
+            beaten = Item(f"{boss} Beaten", ItemClassification.progression, None, player)
+            beaten.game = world.game
+            event.place_locked_item(beaten)
+            fight.locations.append(event)
+            mw.get_region(loc_data.region, player).connect(fight, f"To {boss} Fight", boss_fights[boss])
+
+    # Locked doors — AND each door rule onto whatever rule the location has.
+    # With vanilla keys a chest's rule includes reaching its key, so a key
+    # location's door rule carries over to the same-colour chest.
+    door_rules = dict(DOOR_RULES) if locked_doors else {}
+    if not keysanity and locked_doors:
+        for loc_name, rule in DOOR_RULES.items():
+            if loc_name.endswith(" Key"):
+                chest = loc_name[:-len(" Key")] + " Chest"
+                old_rule = door_rules.get(chest)
+                door_rules[chest] = _c(old_rule, rule) if old_rule else rule
+    for loc_name, door_rule in door_rules.items():
+        try:
+            loc = mw.get_location(loc_name, player)
+        except KeyError:
+            continue
+        loc.access_rule = (lambda state, old=loc.access_rule, dr=door_rule:
+                           old(state) and dr(state, player))
+    for loc_name, alt in (DOOR_ALT_RULES.items() if locked_doors else ()):
+        try:
+            loc = mw.get_location(loc_name, player)
+        except KeyError:
+            continue
+        lr = level_rules.get(loc_name.split(" - ")[0])
+        loc.access_rule = (lambda state, old=loc.access_rule, a=alt, r=lr:
+                           old(state) or ((r is None or r(state, player)) and a(state, player)))
+
+    # Shop item filter — no point spending coins to buy more coins, so a shop
+    # slot refuses our coin bundles while anything else is still waiting to
+    # be placed. Once only coins are left it takes them: a hard refusal left
+    # the fill with nothing for the last shop slots when few non-coin items
+    # remain (locked doors off + vanilla keys).
     if world.options.shopsanity:
         from .locations import SHOP_LOCATION_TABLE
         _COIN_NAMES = {
@@ -1378,9 +2193,18 @@ def set_rules(world: "WL3World") -> None:
             "25 Coins",
             "50 Coins",
         }
+
+        def _is_our_coin(item):
+            return item.player == player and item.name in _COIN_NAMES
+
+        def _shop_takes(item):
+            if not _is_our_coin(item):
+                return True
+            return not any(other.location is None and not _is_our_coin(other)
+                           for other in mw.itempool)
+
         for loc_name in SHOP_LOCATION_TABLE:
-            mw.get_location(loc_name, player).item_rule = \
-                lambda item, coins=_COIN_NAMES: item.name not in coins
+            mw.get_location(loc_name, player).item_rule = _shop_takes
 
     # Victory condition — either the music-box threshold OR the bosses
     # threshold (per VictoryCondition option). Rudy fight always requires
@@ -1388,13 +2212,16 @@ def set_rules(world: "WL3World") -> None:
     from .options import VictoryCondition
     victory = int(world.options.victory_condition)
     if victory == VictoryCondition.option_bosses:
-        # Bosses wincon — require N bosses defeated. Uses the 10 BOSS
-        # CHEST locations for reachability
-        from . import BOSS_CHEST_LOCATIONS
+        # Bosses wincon — require N bosses beatable: boss_fights (above),
+        # each boss's own rule, the same one its boss-defeat check gets.
+        # Not the chest the boss guards, which this used until 2026-11-22:
+        # a chest's rule isn't the boss's (Out of the Woods' blue chest
+        # doesn't need Grab, Anonster does), so a seed could count as
+        # winnable too early.
         bosses_needed = int(world.options.bosses_required)
         mw.completion_condition[player] = \
-            lambda state, n=bosses_needed, names=BOSS_CHEST_LOCATIONS: (
-                sum(state.can_reach_location(name, player) for name in names) >= n
+            lambda state, n=bosses_needed, fights=tuple(boss_fights.values()): (
+                sum(fight(state) for fight in fights) >= n
                 and able_to_beat_rudy(state, player)
             )
     else:

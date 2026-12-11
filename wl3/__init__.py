@@ -5,6 +5,7 @@ Randomizes all 100 treasure chests across 25 levels.
 Output: a .apwl3 patch file — double-click it in the BizHawk client to auto-patch.
 """
 
+import base64
 import os
 from typing import Any, ClassVar, Dict, List
 
@@ -13,10 +14,10 @@ from BaseClasses import Item, ItemClassification, Location, Tutorial
 from Fill import fill_restrictive
 
 from worlds.AutoWorld import WebWorld, World
-from worlds.LauncherComponents import Component, SuffixIdentifier, Type, components, launch_subprocess
 
 from .items import (
     BASE_ITEM_ID,
+    MAX_LOCKED_DOORS,
     COMBINED_ITEMS,
     COMBINED_ITEMS_OVERWORLD,
     COMBINED_ITEMS_IN_LEVEL,
@@ -39,15 +40,18 @@ from .items import (
     TRANSFORM_SACRIFICED_TREASURES,
     TRANSFORM_UNLOCK_ITEMS,
     TRANSFORM_UNLOCK_PROGRESSIVE_COUNTS,
+    ROOM_KEY_BASE_ITEM_ID,
+    ROOM_KEY_ITEMS,
     TREASURE_TABLE,
     WL3ItemData,
 )
-from .locations import BASE_LOC_ID, BOSS_DEFEAT_LOCATION_TABLE, COIN_LOCATION_TABLE, KEY_LOCATION_TABLE, LOCATION_TABLE, SHOP_LOCATION_TABLE, WL3LocationData
+from .locations import BASE_LOC_ID, BOSS_DEFEAT_LOCATION_TABLE, COIN_BLOCK_LOCATION_TABLE, COIN_LOCATION_TABLE, DOOR_SIGN_LOCATION_TABLE, KEY_LOCATION_TABLE, LOCATION_TABLE, SHOP_LOCATION_TABLE, WL3LocationData
 from Options import OptionGroup
 from .options import (WL3Options, KeyShuffle, CombinedItems, BossDefeats,
                       GolfPrice, GolfBuilding, IHateGolf,
                       GolfParHints, golf_par_hints_split,
                       StartWith, ReduceFlashing, NonStopChests, InGameMessages,
+                      MapTracking,
                       TrapFill, TrapWeights, LocalFillPercent,
                       MusicShuffle, EnemyPaletteShuffle, LevelBGPaletteShuffle,
                       OverworldBGPaletteShuffle,
@@ -56,59 +60,15 @@ from .options import (WL3Options, KeyShuffle, CombinedItems, BossDefeats,
                       RudyHitPoints, EntranceShuffle,
                       Shopsanity, ShopPriceTier)
 from .regions import create_regions
-from .rom import WL3ProcedurePatch, write_tokens, KEY_COLOR_PALS, OBPAL_TREASURE_PURPLE
+from .rom import WL3ProcedurePatch, write_tokens, KEY_COLOR_PALS, COMBINED_ITEM_PAL
 from .rules import MUSIC_BOXES, set_rules
+from .tracker_maps import (MAP_PAGE_GROUPS, OVERWORLD_MAP_INDEX, OVERWORLD_BOSSES_MAP,
+                           ITEM_PAGE_ITEMS,
+                           ITEM_PAGE_LAYOUTS, MAP_ITEM_LAYOUTS, MAP_ITEM_LAYOUTS_RIGHT,
+                           MAP_ITEM_LAYOUTS_BOTTOM, ROOM_PANELS, MARKER_ICON, MARKER_FORM_ICONS,
+                           WARIO_MARKER_RISE)
 from . import client as _client  # noqa: F401 — registers WL3Client with AutoBizHawkClientRegister
 
-
-def _do_patch(*args):
-    import Patch
-    import logging
-    import shlex
-    import subprocess
-    import sys
-    import os
-    logger = logging.getLogger("WL3")
-    if not args:
-        logger.error("No patch file provided.")
-        return
-    patch_file = args[0]
-    logger.info(f"Patching {patch_file} ...")
-    _, rom_file = Patch.create_rom_file(patch_file)
-    logger.info(f"Patched ROM written to: {rom_file}")
-    from settings import get_settings
-    settings = get_settings()
-    opts = settings.wl3_options
-    rom_start = opts.get("rom_start", False) if isinstance(opts, dict) else getattr(opts, "rom_start", False)
-    if rom_start is True:
-        # Auto-build command from bizhawkclient_options
-        bzhawk_opts = settings.bizhawkclient_options
-        emuhawk = bzhawk_opts.get("emuhawk_path", "") if isinstance(bzhawk_opts, dict) else getattr(bzhawk_opts, "emuhawk_path", "")
-        if emuhawk and os.path.isfile(emuhawk):
-            rom_start = f'"{emuhawk}" --lua=data/lua/connector_bizhawk_generic.lua'
-        else:
-            rom_start = False
-    if isinstance(rom_start, str) and rom_start:
-        cmd_args = shlex.split(rom_start)
-        cmd_args.append(os.path.realpath(rom_file))
-        script_dir = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else os.path.dirname(os.path.realpath(__file__))
-        subprocess.Popen(cmd_args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=script_dir)
-        logger.info(f"Launched: {cmd_args[0]}")
-    bizhawk_client = os.path.join(os.path.dirname(sys.executable), "ArchipelagoBizHawkClient.exe")
-    if os.path.isfile(bizhawk_client):
-        subprocess.Popen([bizhawk_client])
-
-
-def _launch_patch(*args):
-    launch_subprocess(_do_patch, name="Wario Land 3 Patcher", args=args)
-
-
-components.append(Component(
-    "Wario Land 3 Patcher",
-    func=_launch_patch,
-    component_type=Type.HIDDEN,
-    file_identifier=SuffixIdentifier(".apwl3"),
-))
 
 # Level unlock groups eligible for random starts.
 # Each tuple unlocks a level with a sphere-0 grey chest; music box unlocks excluded.
@@ -201,6 +161,7 @@ class WL3WebWorld(WebWorld):
                              GolfParHints]),
         OptionGroup("Quality of Life", [ReduceFlashing,
                                        NonStopChests, InGameMessages,
+                                       MapTracking,
                                        TrapFill, TrapWeights, LocalFillPercent,
                                        RudyHitPoints]),
         OptionGroup("Cosmetics", [MusicShuffle, OverworldBGPaletteShuffle,
@@ -217,10 +178,66 @@ class WL3Settings(ap_settings.Group):
         description = "Wario Land 3 ROM File"
         md5s      = []
 
+    class UTPackPath(ap_settings.FilePath):
+        """Level map pack (WL3AP.zip from tools/build_tracker_pack.py) for
+        Universal Tracker's map tab. Empty: asked for the first time the
+        tracker opens; cancel that and no map tab is shown."""
+        required = False
+        ut_dialog_name = "Select the Wario Land 3 map pack (WL3AP.zip)"
+
     rom_file:  RomFile = RomFile(RomFile.copy_to)
-    # Auto-launches BizHawk using bizhawkclient_options.emuhawk_path with the connector script.
-    # Set to a custom string command to override, or false to disable.
-    rom_start: bool = True
+    ut_pack_path: UTPackPath | str = UTPackPath()
+    # (.apwl3 files are opened by the standard BizHawk client, through
+    # WL3Client.patch_suffix: it patches, starts EmuHawk and connects to the
+    # room. Auto-start is bizhawkclient_options.rom_start, as for every
+    # BizHawk game; the rom_start that used to be here is no longer read.)
+
+
+# Universal Tracker item icons beside the map. False = maps only. The icons
+# are what makes the map page slow (tested 2026-11-22: smooth without any,
+# very laggy with ~220), so tracker_maps.py lists only a few.
+SHOW_TRACKER_ITEMS = True
+
+
+def _tracker_map_index(data: Any) -> int:
+    """Universal Tracker auto-tabbing: the client's published level (1-25;
+    0 outside a level, 26 the Golf Building) -> its map's place in maps.json
+    (the levels in order, then the overworld). -1 keeps the tab that's open."""
+    if isinstance(data, int):
+        if 1 <= data <= 25:
+            return data - 1
+        if data == 0:
+            return OVERWORLD_MAP_INDEX
+        return -1
+    # nothing published yet (the game client isn't connected): show the
+    # overworld rather than an empty white page
+    return OVERWORLD_MAP_INDEX
+
+
+def _tracker_wario_marker(index: int, data: Any) -> Any:
+    """Universal Tracker's position icon: the client's published position
+    ([level 1-25, x, y, facing right 1 / left 0, form] in level pixels;
+    client.py _position_loop)
+    -> where to draw Wario's marker on the map tab that's open (the icon is
+    centred on the spot). None hides it: another level's map, the overworld,
+    or a spot outside every room on the map."""
+    try:
+        values = [int(v) for v in data]
+        level, x, y = values[:3]
+    except (TypeError, ValueError):
+        return None
+    right = values[3] if len(values) > 3 else 1
+    form = values[4] if len(values) > 4 else 0      # (a client from before the forms: plain Wario)
+    # his picture in the form he is in; a form without one: plain Wario's;
+    # a pack without any of them: the pin
+    icons = MARKER_FORM_ICONS.get(form) or MARKER_FORM_ICONS.get(0)
+    icon = icons[0 if right else 1] if icons else MARKER_ICON
+    if not 1 <= level <= len(ROOM_PANELS) or index != level - 1:
+        return None
+    for x0, y0, x1, y1, px, py in ROOM_PANELS[index]:
+        if x0 <= x < x1 and y0 <= y - 1 < y1:           # (y: his feet, the row under him)
+            return px + x - x0, py + y - y0 - WARIO_MARKER_RISE, icon
+    return None
 
 
 class WL3World(World):
@@ -231,6 +248,84 @@ class WL3World(World):
     topology_present     = True
     web                  = WL3WebWorld()
     settings:            ClassVar[WL3Settings]
+
+    # Universal Tracker rebuilds this world from the seed's slot data alone
+    # (generate_early reads it back), so it needs no YAML and always tracks
+    # with the options the seed was made with.
+    ut_can_gen_without_yaml = True
+
+    @staticmethod
+    def interpret_slot_data(slot_data: Dict[str, Any]) -> Dict[str, Any]:
+        return slot_data
+
+    # Universal Tracker: the game client publishes the names of the bosses
+    # beaten so far under this data storage key (client.py
+    # _publish_bosses_beaten). It turns each one's event (rules.py
+    # set_rules: only in seeds won by bosses without boss-defeat checks)
+    # from "in reach" to done.
+    found_entrances_datastorage_key = ("wl3_bosses_beaten_{player}",)
+
+    def reconnect_found_entrances(self, storage_key: str, storage_value: Any) -> None:
+        from .rules import boss_event_name
+        if getattr(self.multiworld, "enforce_deferred_connections", "off") == "off":
+            return
+        for boss in storage_value or []:
+            try:
+                event = self.multiworld.get_location(boss_event_name(str(boss)), self.player)
+            except KeyError:
+                continue                    # no such event in this seed
+            event.access_rule = lambda state: True
+
+    def _tracker_world(self) -> Dict[str, Any]:
+        """Universal Tracker's map tab: the level maps with every check at
+        its spot, and the overworld. The maps are renders of the game's own
+        art, so they aren't in the apworld: the player points the
+        ut_pack_path setting at the pack once. This is set per seed (on the
+        world, not the class: UT falls back to the world when the class has
+        none) because the pack holds two sets of level maps, with and without
+        padlocks on the locked doors."""
+        # Which maps: padlocks on the level maps only with Locked Doors, and
+        # the overworld with its row of boss pictures only when the seed is
+        # won by beating bosses. Under each picture: the boss-defeat check
+        # with Boss Defeats on; without it, the boss's event (rules.py
+        # set_rules), so the row still shows which bosses are in reach.
+        from .options import VictoryCondition
+        bosses = int(self.options.victory_condition) == VictoryCondition.option_bosses
+        suffix, ow_map = "", "overworld"
+        if bosses:
+            suffix, ow_map = "_bosses", OVERWORLD_BOSSES_MAP
+        maps_file = "maps/maps" + ("_locked" if self.options.locked_doors else "") + suffix + ".json"
+        groups = [(title, ow_map) if maps == "overworld" else (title, maps)
+                  for title, maps in MAP_PAGE_GROUPS]
+        items: Dict[str, Any] = {}
+        if ITEM_PAGE_ITEMS and SHOW_TRACKER_ITEMS:
+            # the item tracker: icons light up as items arrive, beside the
+            # map and on a tab of their own (icons come from the pack too)
+            items = {
+                "item_page_items":            ITEM_PAGE_ITEMS,
+                # No separate item tab ("item_page_item_layouts":
+                # ITEM_PAGE_LAYOUTS): its icons are built even while the tab
+                # is hidden, and every greyable icon costs frame time. Left
+                # out 2026-11-22 to see if that is the map page's lag.
+                "map_page_item_layouts_left": MAP_ITEM_LAYOUTS,
+                "map_page_item_layouts_right": MAP_ITEM_LAYOUTS_RIGHT,
+                "map_page_item_layouts_bottom": MAP_ITEM_LAYOUTS_BOTTOM,
+            }
+        return {
+            **items,
+            "external_pack_key":  "ut_pack_path",
+            "map_page_maps":      maps_file,
+            "map_page_locations": "locations/locations.json",
+            "map_page_groups":    groups,
+            # auto-tabbing: the game client publishes the level Wario is in
+            # (client.py _publish_current_level) under this data storage key
+            "map_page_setting_key": "wl3_current_level_{player}",
+            "map_page_index":       _tracker_map_index,
+            # Wario's marker on the level map, from the position the client
+            # publishes with the level
+            "location_setting_key": "wl3_position_{player}",
+            "location_icon_coords": _tracker_wario_marker,
+        }
 
     item_name_to_id      = {
         **{name: data.ap_id for name, data in ITEM_TABLE.items()},
@@ -250,6 +345,11 @@ class WL3World(World):
         # 10 shopsanity locations, added to the multiworld only when the
         # shopsanity option is enabled (see create_regions).
         **{name: data.ap_id for name, data in SHOP_LOCATION_TABLE.items()},
+        # 44 coin-block locations, added to the multiworld only when the
+        # coin_blocksanity option is enabled (see create_regions).
+        **{name: data.ap_id for name, data in COIN_BLOCK_LOCATION_TABLE.items()},
+        # Door signposts (see DOOR_SIGN_LOCATION_TABLE).
+        **{name: data.ap_id for name, data in DOOR_SIGN_LOCATION_TABLE.items()},
     }
 
     item_name_groups = {
@@ -279,6 +379,18 @@ class WL3World(World):
         # because we may keep duplicates.
         self._local_filler_items: List[WL3Item] = []
 
+        # Universal Tracker: take the options that shape the logic from the
+        # seed's slot data (logic_settings; "door_signs" is Locked Doors in
+        # seeds made before it was listed there).
+        ut_slot_data = getattr(self.multiworld, "re_gen_passthrough", {}).get(self.game)
+        ut_logic = (ut_slot_data or {}).get("logic") or {}
+        for name, value in (ut_logic.get("options") or {}).items():
+            if hasattr(self.options, name):
+                getattr(self.options, name).value = value
+        if ut_slot_data and "locked_doors" not in (ut_logic.get("options") or {}):
+            self.options.locked_doors.value = int(bool(ut_slot_data.get("door_signs", False)))
+        self.tracker_world = self._tracker_world()
+
         # Pick which levels get Keyring treatment. If keyring_count > 0, force
         # key_shuffle to Full so the non-keyringed levels' keys are still in
         # the pool and shuffled.
@@ -290,6 +402,8 @@ class WL3World(World):
             level_names = [data.level_name for data in KEYRING_ITEM_TABLE.values()]
             n = min(count, len(level_names))
             self.keyringed_level_names = set(self.random.sample(level_names, n))
+        if "keyringed_level_names" in ut_logic:
+            self.keyringed_level_names = set(ut_logic["keyringed_level_names"])
 
         # Enemizer can drop form-dependent enemies (Snakes need Flute,
         # Webbers need a charge form, etc.) into rooms outside their
@@ -413,6 +527,18 @@ class WL3World(World):
                 for _ in range(count):
                     items.append(self.create_item(name))
 
+        # Door keys — one copy each, with the Locked Doors option. A door with a signpost
+        # brings its own location (DOOR_SIGN_LOCATION_TABLE), so its key is
+        # added with the signposts below, outside the base 100; any other
+        # door key takes one of the base 100's filler slots.
+        sign_doors = {data.door_index for data in DOOR_SIGN_LOCATION_TABLE.values()}
+        signed_door_keys = [name for name, data in ROOM_KEY_ITEMS.items()
+                            if data.ap_id - ROOM_KEY_BASE_ITEM_ID in sign_doors]
+        locked_doors = bool(self.options.locked_doors)
+        for name in (ROOM_KEY_ITEMS if locked_doors else ()):
+            if name not in signed_door_keys:
+                items.append(self.create_item(name))
+
         # Fill remaining slots to reach 100 using coin bundles. Use the existing
         # bundle distribution tables as the starting point, then top up with 1-coin fillers.
         if combine_overworld:
@@ -470,6 +596,21 @@ class WL3World(World):
             for _ in range(10):
                 items.append(self.create_item(self.random.choice(filler_items)))
 
+        # Coin Blocksanity: 44 new coin-block locations need 44 new filler
+        # items. Same pattern as bigcoinsanity — random filler, trap
+        # candidates downstream.
+        if self.options.coin_blocksanity:
+            for _ in range(44):
+                items.append(self.create_item(self.random.choice(filler_items)))
+
+        # Door signposts: one location per signposted door, filled by that
+        # door's key (filler if a signpost's door has no key item).
+        if locked_doors:
+            for name in signed_door_keys:
+                items.append(self.create_item(name))
+            for _ in range(len(DOOR_SIGN_LOCATION_TABLE) - len(signed_door_keys)):
+                items.append(self.create_item(self.random.choice(filler_items)))
+
         # Trap replacement: swap a % of filler items for random trap items.
         # Runs after key shuffle so keyring-padding fillers are also candidates.
         # Trap Weights builds the pick pool — each trap name is repeated
@@ -515,6 +656,17 @@ class WL3World(World):
     # ------------------------------------------------------------------
     # Region / location creation
     # ------------------------------------------------------------------
+
+    def generate_basic(self) -> None:
+        # 16 random bytes that tie this ROM to this room: written into the ROM (rom.py), registered with the room as a
+        # login name for this slot (modify_multidata), and used by the client
+        # to log in (client.py set_auth). A ROM from another seed has bytes
+        # the room doesn't know, so the server refuses it.
+        self.auth = self.random.randbytes(16)
+
+    def modify_multidata(self, multidata: Dict[str, Any]) -> None:
+        token = base64.b64encode(self.auth).decode("ascii")
+        multidata["connect_names"][token] = multidata["connect_names"][self.player_name]
 
     def create_regions(self) -> None:
         regions = create_regions(self)
@@ -729,10 +881,9 @@ class WL3World(World):
             else:
                 chest_table[loc_data.loc_index] = item_data.tier_ids[0]
 
-        # Progressive ability chests always use tier 1 ID in ROM.
-        # Tier 2 is granted exclusively by the AP client when the 2nd progressive
-        # item is received — enforcing strict tier 1 → tier 2 progression regardless
-        # of which physical chest the player opens first.
+        # Progressive ability chests always use tier 1 ID in ROM. The ROM
+        # upgrades to tier 2 by itself on the second pickup
+        # (GrantTreasureByID, treasure_clear.asm), whichever chest is first.
         for prog_name, loc_indices in progressive_placements.items():
             tier_ids = PROGRESSIVE_ITEMS[prog_name].tier_ids
             for loc_idx in loc_indices:
@@ -747,7 +898,7 @@ class WL3World(World):
         and queues the trap on chest open instead of granting an item, so
         traps fire even with the AP client disconnected (offline solo seeds).
         """
-        from .items import TRAP_AP_IDS  # AP item id → TRAP_* (1-5)
+        from .items import SIDE_TABLE_CODES  # AP item id → TRAP_* / door-key code
         trap_table = [0] * 100
         for loc_name, loc_data in LOCATION_TABLE.items():
             location = self.multiworld.get_location(loc_name, self.player)
@@ -757,7 +908,7 @@ class WL3World(World):
             item_data = ITEM_TABLE.get(item.name)
             if item_data is None:
                 continue
-            trap_id = TRAP_AP_IDS.get(item_data.ap_id)
+            trap_id = SIDE_TABLE_CODES.get(item_data.ap_id)
             if trap_id is not None:
                 trap_table[loc_data.loc_index] = trap_id
         return trap_table
@@ -767,7 +918,7 @@ class WL3World(World):
         SaveKeyToInventory reads ROM TrapKeyTable; non-zero entries queue the
         trap and skip the regular key/treasure inventory write.
         """
-        from .items import TRAP_AP_IDS
+        from .items import SIDE_TABLE_CODES
         trap_table = [0] * 100
         for loc_name, loc_data in KEY_LOCATION_TABLE.items():
             location = self.multiworld.get_location(loc_name, self.player)
@@ -777,7 +928,7 @@ class WL3World(World):
             item_data = ITEM_TABLE.get(item.name)
             if item_data is None:
                 continue
-            trap_id = TRAP_AP_IDS.get(item_data.ap_id)
+            trap_id = SIDE_TABLE_CODES.get(item_data.ap_id)
             if trap_id is not None:
                 idx = (loc_data.owlevel - 1) * 4 + loc_data.color_index
                 trap_table[idx] = trap_id
@@ -788,7 +939,7 @@ class WL3World(World):
         GrantCoinItem reads ROM TrapCoinTable[(owlevel-1)*8 + coin_idx]; non-zero
         entries queue the trap and skip the regular item grant.
         """
-        from .items import TRAP_AP_IDS
+        from .items import SIDE_TABLE_CODES
         trap_table = [0] * 200
         if not self.options.bigcoinsanity:
             return trap_table
@@ -800,7 +951,7 @@ class WL3World(World):
             item_data = ITEM_TABLE.get(item.name)
             if item_data is None:
                 continue
-            trap_id = TRAP_AP_IDS.get(item_data.ap_id)
+            trap_id = SIDE_TABLE_CODES.get(item_data.ap_id)
             if trap_id is not None:
                 trap_table[loc_data.loc_index] = trap_id
         return trap_table
@@ -829,9 +980,12 @@ class WL3World(World):
                 item_data = ITEM_TABLE.get(item.name)
                 if item_data is None:
                     continue
+                idx = (loc_data.owlevel - 1) * 4 + loc_data.color_index
                 if item_data.ap_id in TRAP_AP_IDS_SET:
-                    idx = (loc_data.owlevel - 1) * 4 + loc_data.color_index
                     key_table[idx] = self.random.choice(TRAP_DISGUISE_POOL)
+                elif item.name in ROOM_KEY_ITEMS:
+                    # plando'd door key: gem placeholder; TrapKeyTable grants it
+                    key_table[idx] = item_data.tier_ids[0]
             return key_table
 
         key_table = [0] * 100
@@ -947,10 +1101,10 @@ class WL3World(World):
                 # Form unlock → use the sacrificed treasure's icon.
                 coin_items[idx] = FORM_DISPLAY_TREASURE[item.name]
             elif item.name in COMBINED_ITEMS:
-                # Combined item → purple palette (matches chest treatment).
+                # Combined item → COMBINED_ITEM_PAL (matches chest treatment).
                 item_data = ITEM_TABLE.get(item.name)
                 coin_items[idx] = item_data.tier_ids[0] if item_data else 0x4F
-                coin_pals[idx]  = OBPAL_TREASURE_PURPLE
+                coin_pals[idx]  = COMBINED_ITEM_PAL
             else:
                 item_data = ITEM_TABLE.get(item.name)
                 if item_data is None:
@@ -968,6 +1122,170 @@ class WL3World(World):
                         coin_pals[idx] = COIN_BUNDLE_PALS[item.name]
 
         return list(coin_items), list(coin_pals)
+
+    def _build_coin_block_assignments(self) -> "tuple[List[int], List[int]]":
+        """Return (LevelColourCoinBlockItems, ColourCoinBlockPaletteOverrides),
+        each 200 bytes. Index: (owlevel - 1) * 8 + block_index (matches
+        COIN_BLOCK_LOCATION_TABLE's loc_index / LEVEL_COLOUR_COIN_BLOCK_ITEMS_OFFSET
+        layout). Same encoding and logic as _build_coin_assignments — see that
+        docstring — just over the 44 coin-block locations instead of the 200
+        musical-coin locations, and a separate table/space so coin-block
+        slots never collide with musical-coin slots.
+
+        GrantColourCoinBlockItem reads LevelColourCoinBlockItems (plus
+        TrapColourCoinBlockTable) to grant the AP-placed item locally on
+        block pickup, alongside the vanilla +10 coins and the AP location
+        check (unlike coins, which are visual-portrait-only — see that
+        docstring). ColourCoinBlockPaletteOverrides is reserved for the
+        portrait system once that lands; not yet read by the ROM.
+        """
+        from .locations import COIN_BLOCK_LOCATION_TABLE
+
+        block_items = bytearray([0xFF] * 200)
+        block_pals  = bytearray([0xFF] * 200)
+
+        if not self.options.coin_blocksanity:
+            return list(block_items), list(block_pals)
+
+        for loc_name, loc_data in COIN_BLOCK_LOCATION_TABLE.items():
+            idx = loc_data.loc_index
+            item = self.multiworld.get_location(loc_name, self.player).item
+            block_items[idx], block_pals[idx] = self._side_item_display(item)
+
+        return list(block_items), list(block_pals)
+
+    def _side_item_display(self, item) -> "tuple[int, int]":
+        """(item id, OBPAL override) for a coin-block or door-sign slot, in
+        the LevelCoinItems encoding GrantCoinLikeItem reads ($FF = nothing,
+        bit 7 = key item, $66 = keyring, else treasure id). Foreign items
+        show a gem by classification so the player still sees that
+        something is being sent; traps get a random treasure disguise (the
+        side table is what actually queues them)."""
+        from .items import COMBINED_ITEMS, KEY_ITEM_TABLE, KEYRING_ITEM_TABLE
+        OBPAL_TREASURE_YELLOW = 4
+        if item is None:
+            return 0xFF, 0xFF
+        if item.player != self.player:
+            cls = item.classification
+            if cls in (ItemClassification.progression,
+                       ItemClassification.progression_skip_balancing):
+                return 0x4E, 0xFF  # Red Gem
+            if cls == ItemClassification.useful:
+                return 0x50, 0xFF  # Blue Gem
+            return 0x4F, 0xFF      # Green Gem
+        if item.name in KEY_ITEM_TABLE:
+            key_data = KEY_ITEM_TABLE[item.name]
+            return (0x80 | ((key_data.owlevel - 1) * 4 + key_data.color_index),
+                    KEY_COLOR_PALS[key_data.color_index])
+        if item.name in KEYRING_ITEM_TABLE:
+            # Keyring → 4-keys icon. Which level's keys it gives is in the
+            # slot kind's own keyring-targets table (rom.py).
+            return 0x66, OBPAL_TREASURE_YELLOW
+        if item.name in TRANSFORM_UNLOCK_ITEMS:
+            return FORM_DISPLAY_TREASURE[item.name], 0xFF
+        item_data = ITEM_TABLE.get(item.name)
+        if item.name in COMBINED_ITEMS:
+            return (item_data.tier_ids[0] if item_data else 0x4F), COMBINED_ITEM_PAL
+        if item_data is None:
+            return 0x4F, 0xFF
+        if item_data.ap_id in TRAP_AP_IDS_SET:
+            return self.random.choice(TRAP_DISGUISE_POOL), 0xFF
+        from .rom import COIN_BUNDLE_PALS
+        return item_data.tier_ids[0], COIN_BUNDLE_PALS.get(item.name, 0xFF)
+
+    def _build_sign_messages(self) -> bytes:
+        """SignMessages: per door index, SIGN_MSG_LINES lines of
+        SIGN_MSG_COLS SignFont glyphs — "I'VE LEFT YOUR <item> FOR YOU." (or
+        "<player>'S <item>") word-wrapped. The box shows 3 at a time and
+        scrolls with A; it adds "-OLD MAN" itself (door_art.asm)."""
+        lines_per, cols = 6, 16
+        space = 0x24
+        glyphs = {ch: i for i, ch in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")}
+        glyphs.update({" ": 0x24, "-": 0x25, "&": 0x26, "'": 0x27, ".": 0x28,
+                       ",": 0x29, "!": 0x2A, "?": 0x2B})
+
+        def wrap(text: str, widths: "List[int]") -> "List[str]":
+            def width() -> int:  # of the line being filled (extras get cut below)
+                return widths[min(len(lines), len(widths) - 1)]
+
+            lines, line = [], ""
+            for word in text.split():
+                while len(word) > width():  # hard-split words longer than a line
+                    if line:
+                        lines.append(line)
+                        line = ""
+                    lines.append(word[:width()])
+                    word = word[len(lines[-1]):]
+                if not line:
+                    line = word
+                elif len(line) + 1 + len(word) <= width():
+                    line += " " + word
+                else:
+                    lines.append(line)
+                    line = word
+            if line:
+                lines.append(line)
+            if len(lines) > len(widths):
+                lines = lines[:len(widths)]
+                lines[-1] = lines[-1][:widths[-1] - 3].rstrip() + "..."
+            return lines
+
+        data = bytearray([space] * (MAX_LOCKED_DOORS * lines_per * cols))
+        for loc_name, loc_data in (DOOR_SIGN_LOCATION_TABLE.items() if self.options.locked_doors else ()):
+            item = self.multiworld.get_location(loc_name, self.player).item
+            if item is None:
+                continue
+            if item.player == self.player:
+                owner = "YOUR"
+            else:
+                owner = f"{self.multiworld.player_name[item.player]}'S"
+            text = wrap(f"I'VE LEFT {owner} {item.name} FOR YOU.".upper(), [cols] * lines_per)
+            base = loc_data.door_index * lines_per * cols
+            for row, line in enumerate(text):
+                for col, ch in enumerate(line[:cols]):
+                    data[base + row * cols + col] = glyphs.get(ch, space)
+        return bytes(data)
+
+    def _build_sign_assignments(self) -> "tuple[List[int], List[int]]":
+        """Return (SignItems, TrapSignTable), MAX_LOCKED_DOORS bytes each,
+        indexed by door index. GrantSignItem reads them when a door's
+        signpost is read (BlockFunc_ReadSign)."""
+        from .items import SIDE_TABLE_CODES
+        sign_items = [0xFF] * MAX_LOCKED_DOORS
+        trap_table = [0] * MAX_LOCKED_DOORS
+        for loc_name, loc_data in (DOOR_SIGN_LOCATION_TABLE.items() if self.options.locked_doors else ()):
+            item = self.multiworld.get_location(loc_name, self.player).item
+            sign_items[loc_data.door_index] = self._side_item_display(item)[0]
+            if item is not None and item.player == self.player:
+                item_data = ITEM_TABLE.get(item.name)
+                if item_data is not None:
+                    trap_table[loc_data.door_index] = SIDE_TABLE_CODES.get(item_data.ap_id, 0)
+        return sign_items, trap_table
+
+    def _build_trap_coin_block_table(self) -> List[int]:
+        """Like _build_trap_coin_table but for coin-block locations (coin
+        blocksanity). GrantColourCoinBlockItem reads ROM
+        TrapColourCoinBlockTable[(owlevel-1)*8 + block_idx]; non-zero entries
+        queue the trap and skip the regular item grant (the vanilla +10
+        coins and the AP location check still fire either way).
+        """
+        from .items import SIDE_TABLE_CODES
+        trap_table = [0] * 200
+        if not self.options.coin_blocksanity:
+            return trap_table
+        from .locations import COIN_BLOCK_LOCATION_TABLE
+        for loc_name, loc_data in COIN_BLOCK_LOCATION_TABLE.items():
+            location = self.multiworld.get_location(loc_name, self.player)
+            item = location.item
+            if item is None or item.player != self.player:
+                continue
+            item_data = ITEM_TABLE.get(item.name)
+            if item_data is None:
+                continue
+            trap_id = SIDE_TABLE_CODES.get(item_data.ap_id)
+            if trap_id is not None:
+                trap_table[loc_data.loc_index] = trap_id
+        return trap_table
 
     def _build_boss_item_assignments(self) -> "tuple[List[int], List[int], List[int]]":
         """Return (LevelBossItems, BossKeyringTargets, TrapBossTable), each 10 bytes.
@@ -992,7 +1310,7 @@ class WL3World(World):
         placing traps here is possible but rare. Foreign items get a gem
         disguise so the local "you sent X" popup still fires cleanly.
         """
-        from .items import COMBINED_ITEMS, KEY_ITEM_TABLE, KEYRING_ITEM_TABLE, TRAP_AP_IDS
+        from .items import COMBINED_ITEMS, KEY_ITEM_TABLE, KEYRING_ITEM_TABLE, TRAP_AP_IDS, SIDE_TABLE_CODES
 
         boss_items    = bytearray([0xFF] * 10)
         keyring_tgts  = bytearray([0xFF] * 10)
@@ -1044,12 +1362,28 @@ class WL3World(World):
                     trap_table[idx] = TRAP_AP_IDS[item_data.ap_id]
                 else:
                     boss_items[idx] = item_data.tier_ids[0]
+                    # door keys: placeholder above + code in TrapBossTable
+                    trap_table[idx] = SIDE_TABLE_CODES.get(item_data.ap_id, 0)
 
         return list(boss_items), list(keyring_tgts), list(trap_table)
 
     # ------------------------------------------------------------------
     # Slot data
     # ------------------------------------------------------------------
+
+    # Options set_rules / create_regions read: the debug tools' Logic page
+    # rebuilds this seed's rules from them (slot_data "logic", and logic.json
+    # in the patch for the offline tool).
+    LOGIC_OPTION_NAMES = ("combined_items", "difficulty", "minor_glitches", "enemizer", "key_shuffle",
+                          "bigcoinsanity", "coin_blocksanity", "boss_defeats", "shopsanity", "locked_doors",
+                          "victory_condition", "bosses_required", "music_boxes_required")
+
+    def logic_settings(self) -> Dict[str, Any]:
+        return {
+            "options": {name: int(getattr(self.options, name).value) for name in self.LOGIC_OPTION_NAMES},
+            "entrance_map": list(getattr(self, "entrance_map", range(26))),
+            "keyringed_level_names": sorted(getattr(self, "keyringed_level_names", set())),
+        }
 
     def fill_slot_data(self) -> Dict[str, Any]:
         from BaseClasses import ItemClassification
@@ -1068,12 +1402,17 @@ class WL3World(World):
             all_locs = {**all_locs, **BOSS_DEFEAT_LOCATION_TABLE}
         if self.options.shopsanity:
             all_locs = {**all_locs, **SHOP_LOCATION_TABLE}
+        if self.options.coin_blocksanity:
+            all_locs = {**all_locs, **COIN_BLOCK_LOCATION_TABLE}
+        if self.options.locked_doors:
+            all_locs = {**all_locs, **DOOR_SIGN_LOCATION_TABLE}
         for loc_name, loc_data in all_locs.items():
             loc = self.multiworld.get_location(loc_name, self.player)
             if loc.item is not None:
                 loc_items[str(loc_data.ap_id)] = {
                     "item": loc.item.name,
                     "player": loc.item.player,
+                    "ap_id": loc.item.code,  # offline-grant lookup (shopsanity)
                 }
 
         # Names of every item the apworld classifies as progression — the
@@ -1093,6 +1432,9 @@ class WL3World(World):
                 progression_names.append(name)
 
         return {
+            # This slot's ROM token (generate_basic): the client refuses a
+            # ROM that doesn't carry it (client.py _rom_belongs_to_room).
+            "auth":                    base64.b64encode(self.auth).decode("ascii"),
             "death_link":              bool(self.options.death_link),
             "death_mode":              int(self.options.death_mode),
             "combined_items":          int(self.options.combined_items),
@@ -1102,10 +1444,14 @@ class WL3World(World):
             "golf_par_hints":          golf_par_hints_split(int(self.options.golf_par_hints))[0],
             "golf_par_hint_frequency": golf_par_hints_split(int(self.options.golf_par_hints))[1],
             "in_game_messages":        int(self.options.in_game_messages),
+            "map_tracking":            int(self.options.map_tracking),
             "boss_defeats":            bool(self.options.boss_defeats),
+            "coin_blocksanity":        bool(self.options.coin_blocksanity),
+            "door_signs":              bool(self.options.locked_doors),  # client watches wDoorSignFlags
             "shopsanity":              bool(self.options.shopsanity),
             "shop_price_tier":         int(self.options.shop_price_tier),
             "shop_prices":             list(self.shop_prices),
             "progression_item_names":  progression_names,
             "loc_items":               loc_items,
+            "logic":                   self.logic_settings(),
         }

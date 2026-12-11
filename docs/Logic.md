@@ -18,8 +18,8 @@ Requirements to open each chest and reach each key, by level. The **With Enemize
 |---|---|---|---|---|
 | Grey | *(none)* | *(none)* |  |  |
 | Red | Pound cracked blocks | Pound cracked blocks |  |  |
-| Green | (Storm Pouch AND High Jump Boots) OR Fly | Jump high |  |  |
-| Blue | Gold Magic AND Grab 1 AND Overalls 1 AND Jump high | Gold Magic AND Jump high |  |  |
+| Green | (Storm Pouch AND High Jump Boots) OR Fly | Jump high |  | Bounce |
+| Blue | Gold Magic AND Grab 1 AND Overalls 1 AND Jump high | Gold Magic AND Jump high | Bounce | Bounce |
 
 **Knowledge Checks changes:**
 - Red chest → Pound cracked blocks OR Garlic
@@ -83,8 +83,8 @@ Requirements to open each chest and reach each key, by level. The **With Enemize
 | Blue | (Air Pump OR Fly) AND (Grab 1 OR Fire Form) | Air Pump OR Fly | Fire Form | Fly |
 
 **Easy Glitches changes:**
-- Green chest → Flippers 2 OR Flat Form
-- Green key → Flippers 2 OR Flat Form
+- Green chest → Flippers 2 OR Flat Form OR (Flippers 1 AND Roll Form)
+- Green key → Flippers 2 OR Flat Form OR (Flippers 1 AND Roll Form)
 
 ### The Tidal Coast
 
@@ -158,7 +158,7 @@ Requirements to open each chest and reach each key, by level. The **With Enemize
 
 **Easy Glitches changes:**
 - Green key → (Truck Wheel OR Fly) AND (Flippers 1 OR Flat Form)
-- Blue key → (Foot of Stone OR Roll Form OR (Flat Form AND Spiked Helmet)) AND (Flat Form OR Flippers 2 OR (Flippers 1 AND Spiked Helmet))
+- Blue key → (Foot of Stone OR Roll Form OR (Flat Form AND Spiked Helmet)) AND (Flat Form OR Flippers 2 OR (Flippers 1 AND (Spiked Helmet OR Roll Form)))
 
 ### The Pool of Rain
 
@@ -232,7 +232,7 @@ Requirements to open each chest and reach each key, by level. The **With Enemize
 |---|---|---|---|---|
 | Grey | Pound cracked blocks OR Yarn Form | *(none)* | (Yarn Form OR (Rust Spray AND Pound cracked blocks)) |  |
 | Red | (Overalls 2 AND Garlic) OR Fat Form | (Pound cracked blocks OR Yarn Form) AND (Grab 1 OR Fly) |  |  |
-| Green | (Pass through fire AND Jump high) OR Fly | (Pass through fire AND Jump high) OR Fly |  |  |
+| Green | (Fire Drencher AND Jump high) OR Fly | (Fire Drencher AND Jump high) OR Fly |  |  |
 | Blue | Rust Spray | Rust Spray AND Grab 1 |  |  |
 
 ### The Grasslands
@@ -292,8 +292,8 @@ Requirements to open each chest and reach each key, by level. The **With Enemize
 |---|---|---|---|---|
 | Grey | *(none)* | *(none)* |  | Fly AND Fire Form AND (Fire Form OR ((Flat Form OR Bat OR Roll Form) AND Fly)) AND Fly |
 | Red | Glass Eyes | Glass Eyes | Fire Form AND Fat Form AND Zombie Form AND (Fire Form OR Fly) AND ((Fat Form AND Zombie Form AND Fire Form) OR Garlic) | Fire Form AND Fat Form AND Zombie Form AND (Fire Form OR Fly) AND ((Fat Form AND Zombie Form AND Fire Form) OR Garlic) |
-| Green | Statue | Statue | Fire Form AND (Fire Form OR ((Flat Form OR Bat OR Roll Form) AND Fly)) | Fire Form AND Fat Form AND (Fire Form OR ((Flat Form OR Bat OR Roll Form) AND Fly)) AND Fat Form |
-| Blue | Golden Eyes AND Statue AND ((Garlic AND Grab 2 AND Spiked Helmet AND High Jump Boots) OR (Yarn Form AND Jump high)) | Statue AND Golden Eyes | Fire Form AND Yarn Form AND Flat Form AND (Fire Form OR ((Flat Form OR Bat OR Roll Form) AND Fly)) AND Yarn Form AND (Flat Form OR Roll Form OR Bat) | Fire Form AND (Fire Form OR ((Flat Form OR Bat OR Roll Form) AND Fly)) |
+| Green | Statue OR Fly | Statue OR Fly | Fire Form AND (Fire Form OR ((Flat Form OR Bat OR Roll Form) AND Fly)) | Fire Form AND Fat Form AND (Fire Form OR ((Flat Form OR Bat OR Roll Form) AND Fly)) AND Fat Form |
+| Blue | Golden Eyes AND (Statue OR Fly) AND ((Garlic AND Grab 2 AND Spiked Helmet AND High Jump Boots) OR (Yarn Form AND Jump high)) | (Statue OR Fly) AND Golden Eyes | Fire Form AND Yarn Form AND Flat Form AND (Fire Form OR ((Flat Form OR Bat OR Roll Form) AND Fly)) AND Yarn Form AND (Flat Form OR Roll Form OR Bat) | Fire Form AND (Fire Form OR ((Flat Form OR Bat OR Roll Form) AND Fly)) |
 
 **Knowledge Checks changes:**
 - Blue chest → Golden Eyes AND Statue AND Jump high AND ((Garlic AND Grab 2 AND Spiked Helmet) OR Yarn Form)
@@ -310,9 +310,9 @@ Requirements to open each chest and reach each key, by level. The **With Enemize
 | Blue | Rust Spray AND (Pound cracked blocks OR Zombie Form OR Roll Form) | Rust Spray AND (Pound cracked blocks OR Zombie Form OR Roll Form) | (Fire Form OR Roll Form) AND (Fire Form OR Roll Form OR (Spiked Helmet AND Flat Form)) | (Fire Form OR Roll Form) AND (Fire Form OR Roll Form OR (Spiked Helmet AND Flat Form)) |
 
 **Easy Glitches changes:**
-- Green chest → Foot of Stone AND (Flippers 2 OR Flat Form) AND (Shake screen OR Fly)
+- Green chest → Foot of Stone AND (Flippers 2 OR Flat Form OR (Roll Form AND Flippers 1)) AND (Shake screen OR Fly)
 - Blue chest → Rust Spray AND (Pound cracked blocks OR Zombie Form OR (Flat Form AND Spiked Helmet))
-- Green key → Foot of Stone AND (Flippers 2 OR Flat Form) AND (Shake screen OR Fly)
+- Green key → Foot of Stone AND (Flippers 2 OR Flat Form OR (Roll Form AND Flippers 1)) AND (Shake screen OR Fly)
 - Blue key → Rust Spray AND (Pound cracked blocks OR Zombie Form OR (Flat Form AND Spiked Helmet))
 
 ### Cave of Flames
@@ -342,8 +342,8 @@ Requirements to open each chest and reach each key, by level. The **With Enemize
 |---|---|---|---|---|
 | Grey | *(none)* | *(none)* |  |  |
 | Red | (High Jump Boots AND ((Grab 1 AND Spiked Helmet) OR Roll Form)) OR Bounce | (High Jump Boots AND Grab 1 AND Spiked Helmet) OR Bounce |  |  |
-| Green | Scissors AND Jump high | Scissors AND Jump high | Zombie Form |  |
-| Blue | Scissors AND Full Moon Gong AND Jump high AND (High Jump Boots AND Overalls 2 AND Grab 1) AND Roll Form | (Scissors AND Jump high) OR Fly | (Bounce OR Roll Form) |  |
+| Green | Scissors AND Jump high | Scissors AND Jump high |  | Zombie Form |
+| Blue | Scissors AND Full Moon Gong AND Jump high AND ((High Jump Boots AND Overalls 2 AND Grab 1) OR Roll Form) | (Scissors AND Jump high) OR Fly | (Bounce OR Roll Form) |  |
 
 **Knowledge Checks changes:**
 - Red chest → (High Jump Boots AND Spiked Helmet) OR Bounce
@@ -431,6 +431,10 @@ Requirements to open each chest and reach each key, by level. The **With Enemize
 | Green | Warp Removal Apparatus AND (Grab 1 OR Fly) | Warp Removal Apparatus AND (Grab 1 OR Bounce) |  |  |
 | Blue | (Key Cards AND Grab 1) OR (Warp Removal Apparatus AND Fly) | (Key Cards AND Grab 1) OR (Warp Removal Apparatus AND Fly) |  | Fat Form |
 
+**Knowledge Checks changes:**
+- Green chest → (Warp Removal Apparatus AND (Grab 1 OR Fly)) OR (Key Cards AND Grab 1)
+- Green key → (Warp Removal Apparatus AND (Grab 1 OR Bounce)) OR (Key Cards AND Grab 1)
+
 ### The East Crater
 
 **Entrance:** Treasure Map
@@ -478,7 +482,7 @@ Requirements to reach each of the 8 musical big coins per level. **With Enemizer
 |---|---|---|
 | #1 | (High Jump Boots AND Grab 1) OR Puffy Form |  |
 | #2 | *(none)* | (Fire Form OR Pound solid blocks) |
-| #3 | Shake screen OR Fly |  |
+| #3 | Shake screen OR Fly | Puffy Form |
 | #4 | Flippers 2 OR (Storm Pouch AND High Jump Boots) OR Fly |  |
 | #5 | Jump high | Bounce |
 | #6 | *(none)* |  |
@@ -566,9 +570,9 @@ Requirements to reach each of the 8 musical big coins per level. **With Enemizer
 
 **Easy Glitches changes:**
 - Coin #1 → Flippers 1 OR Fly OR Flat Form
-- Coin #2 → Flippers 2 OR Flat Form
-- Coin #3 → Flippers 2 OR Flat Form
-- Coin #4 → Flippers 2 OR Flat Form
+- Coin #2 → Flippers 2 OR Flat Form OR (Flippers 1 AND Roll Form)
+- Coin #3 → Flippers 2 OR Flat Form OR (Flippers 1 AND Roll Form)
+- Coin #4 → Flippers 2 OR Flat Form OR (Flippers 1 AND Roll Form)
 
 ### The Tidal Coast
 
@@ -590,6 +594,7 @@ Requirements to reach each of the 8 musical big coins per level. **With Enemizer
 
 **Easy Glitches changes:**
 - Coin #5 → (Flippers 1 OR Flat Form) AND Grab 1
+- Coin #6 → ((Flippers 1 AND (Spiked Helmet OR Roll Form)) OR Flat Form) AND Grab 1
 - Coin #7 → Garlic AND ((Flippers 1 AND Sapling of Growth) OR Flat Form)
 - Coin #8 → Garlic AND ((Flippers 1 AND Sapling of Growth) OR Flat Form)
 
@@ -675,7 +680,7 @@ Requirements to reach each of the 8 musical big coins per level. **With Enemizer
 
 **Easy Glitches changes:**
 - Coin #2 → Flippers 1 OR Flat Form
-- Coin #3 → Flippers 2 OR Flat Form
+- Coin #3 → Flippers 2 OR Flat Form OR (Roll Form AND Flippers 1)
 - Coin #8 → (Flippers 1 OR Flat Form) AND Air Pump
 
 ### A Town in Chaos
@@ -687,7 +692,7 @@ Requirements to reach each of the 8 musical big coins per level. **With Enemizer
 | #1 | *(none)* |  |
 | #2 | Grab 1 |  |
 | #3 | Pound solid blocks |  |
-| #4 | Spiked Helmet OR Jump high | (Zombie Form OR Bounce) |
+| #4 | Spiked Helmet OR Jump high |  |
 | #5 | (Grab 2 OR Kill frogs) AND ((Shake screen AND High Jump Boots AND Grab 1) OR (Bouncy Form AND Grab 1) OR Fly) |  |
 | #6 | (Electric Fan Propeller AND Grab 1) OR Fly |  |
 | #7 | (Grab 2 OR Kill frogs) AND Grab 1 |  |
@@ -734,8 +739,8 @@ Requirements to reach each of the 8 musical big coins per level. **With Enemizer
 | #3 | Rust Spray AND (Grab 1 OR Fly) |  |
 | #4 | Rust Spray | Fat Form |
 | #5 | Pound large solid blocks |  |
-| #6 | (Pass through fire AND Jump high) OR Fly |  |
-| #7 | (Pass through fire AND High Jump Boots) OR Fly |  |
+| #6 | (Fire Drencher AND Jump high) OR Fly |  |
+| #7 | (Fire Drencher AND High Jump Boots) OR Fly |  |
 | #8 | (Pound cracked blocks OR Yarn Form) AND (Grab 1 OR Fly) |  |
 
 **Knowledge Checks changes:**
@@ -796,10 +801,10 @@ Requirements to reach each of the 8 musical big coins per level. **With Enemizer
 
 | Coin | Requirement | With Enemizer |
 |---|---|---|
-| #1 | Golden Eyes AND Garlic AND Grab 2 AND Spiked Helmet AND Statue AND High Jump Boots | Fire Form AND Flat Form AND (Fire Form OR ((Flat Form OR Bat OR Roll Form) AND Fly)) AND (Flat Form OR Roll Form OR Bat) |
-| #2 | Statue AND Golden Eyes | Fire Form AND (Fire Form OR ((Flat Form OR Bat OR Roll Form) AND Fly)) |
-| #3 | Statue | Fire Form AND (Fire Form OR ((Flat Form OR Bat OR Roll Form) AND Fly)) |
-| #4 | Statue AND Garlic | Fire Form AND Fat Form AND (Fire Form OR ((Flat Form OR Bat OR Roll Form) AND Fly)) AND Fat Form |
+| #1 | Golden Eyes AND Garlic AND Grab 2 AND Spiked Helmet AND (Statue OR Fly) AND High Jump Boots | Fire Form AND Flat Form AND (Fire Form OR ((Flat Form OR Bat OR Roll Form) AND Fly)) AND (Flat Form OR Roll Form OR Bat) |
+| #2 | (Statue OR Fly) AND Golden Eyes | Fire Form AND (Fire Form OR ((Flat Form OR Bat OR Roll Form) AND Fly)) |
+| #3 | Statue OR Fly | Fire Form AND (Fire Form OR ((Flat Form OR Bat OR Roll Form) AND Fly)) |
+| #4 | (Statue OR Fly) AND Garlic | Fire Form AND Fat Form AND (Fire Form OR ((Flat Form OR Bat OR Roll Form) AND Fly)) AND Fat Form |
 | #5 | Glass Eyes | Fire Form AND (Fire Form OR ((Flat Form OR Bat OR Roll Form) AND Fly)) |
 | #6 | Glass Eyes | Fire Form AND Fat Form AND (Fire Form OR ((Flat Form OR Bat OR Roll Form) AND Fly)) AND Fat Form |
 | #7 | Glass Eyes | Fat Form AND Fire Form AND Zombie Form AND (Fire Form OR ((Flat Form OR Bat OR Roll Form) AND Fly)) AND ((Fat Form AND Zombie Form AND Fire Form) OR Garlic) |
@@ -824,9 +829,9 @@ Requirements to reach each of the 8 musical big coins per level. **With Enemizer
 | #8 | Rust Spray AND (Pound cracked blocks OR Zombie Form) | (Fire Form OR Roll Form) AND (Fire Form OR Roll Form OR (Spiked Helmet AND Flat Form)) |
 
 **Easy Glitches changes:**
-- Coin #4 → Foot of Stone AND (Flippers 2 OR Flat Form) AND (Shake screen OR Fly)
-- Coin #5 → Foot of Stone AND (Flippers 2 OR Flat Form) AND (Shake screen OR Fly)
-- Coin #6 → Foot of Stone AND (Flippers 2 OR Flat Form) AND (Shake screen OR Fly)
+- Coin #4 → Foot of Stone AND (Flippers 2 OR Flat Form OR (Roll Form AND Flippers 1)) AND (Shake screen OR Fly)
+- Coin #5 → Foot of Stone AND (Flippers 2 OR Flat Form OR (Roll Form AND Flippers 1)) AND (Shake screen OR Fly)
+- Coin #6 → Foot of Stone AND (Flippers 2 OR Flat Form OR (Roll Form AND Flippers 1)) AND (Shake screen OR Fly)
 - Coin #7 → Rust Spray AND (Pound cracked blocks OR Zombie Form OR (Flat Form AND Spiked Helmet))
 
 ### Cave of Flames
@@ -899,7 +904,7 @@ Requirements to reach each of the 8 musical big coins per level. **With Enemizer
 - Coin #6 → Scepter AND Flippers 1 AND Spiked Helmet
 
 **Easy Glitches changes:**
-- Coin #2 → Sun Medallion OR Flippers 2 OR Flat Form
+- Coin #2 → Sun Medallion OR Flippers 2 OR Flat Form OR (Roll Form AND Flippers 1)
 - Coin #5 → Scepter AND (Flippers 1 OR Flat Form)
 - Coin #6 → Scepter AND (Flippers 1 OR Flat Form) AND Spiked Helmet AND High Jump Boots
 - Coin #7 → Scepter AND (Flippers 1 OR Flat Form)
@@ -927,6 +932,10 @@ Requirements to reach each of the 8 musical big coins per level. **With Enemizer
 - Coin #6 → (Castle Brick OR Bat) AND (Grab 1 OR Fly OR Zombie Form)
 - Coin #7 → (Castle Brick OR Bat) AND (Grab 1 OR Fly OR Zombie Form)
 
+**All Glitches changes:**
+- Coin #2 → Jump high
+- Coin #3 → Jump high OR Shake screen
+
 ### The Colossal Hole
 
 **Entrance:** Tusk Blue AND Tusk Red AND Green Flower *(Combined Items: Tusk Set)*
@@ -948,7 +957,7 @@ Requirements to reach each of the 8 musical big coins per level. **With Enemizer
 
 | Coin | Requirement | With Enemizer |
 |---|---|---|
-| #1 | (Key Cards AND Grab 1) OR (Fly AND Warp Removal Apparatus) |  |
+| #1 | ((Key Cards AND Grab 1) OR Fly) AND Warp Removal Apparatus |  |
 | #2 | Grab 1 OR Bounce | Bounce |
 | #3 | Grab 1 |  |
 | #4 | Warp Removal Apparatus AND (Grab 1 OR Fly) |  |
@@ -956,6 +965,10 @@ Requirements to reach each of the 8 musical big coins per level. **With Enemizer
 | #6 | Warp Removal Apparatus |  |
 | #7 | (Key Cards AND Grab 1 AND High Jump Boots AND Spiked Helmet) OR (Warp Removal Apparatus AND Fly) |  |
 | #8 | (Key Cards AND Grab 1 AND High Jump Boots AND Spiked Helmet) OR (Warp Removal Apparatus AND Fly) |  |
+
+**Knowledge Checks changes:**
+- Coin #1 → (Key Cards AND Grab 1) OR (Fly AND Warp Removal Apparatus)
+- Coin #4 → (Warp Removal Apparatus AND (Grab 1 OR Fly)) OR (Key Cards AND Grab 1)
 
 **Hard Tricks changes:**
 - Coin #7 → (Key Cards AND Grab 1 AND Spiked Helmet) OR (Warp Removal Apparatus AND Fly)
