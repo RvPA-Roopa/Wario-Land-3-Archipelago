@@ -443,12 +443,10 @@ TRANSFORMS_REQUIRE_ITEMS_OFFSET  = 0x003A6A   # TransformsRequireItems byte in H
 DEATH_MODE_OPT_OFFSET            = 0x003A6B   # DeathModeOpt byte in Home bank (0=none, 1=grabs, 2=grabs+golf)
 BIG_COINSANITY_OPT_OFFSET        = 0x003A6C   # BigCoinsanityOpt byte in Home bank (0=vanilla coins, 1=portrait/suppress/AP-dispatch)
 GOLF_PAR_HINT_FREQ_OFFSET        = 0x003A6E   # GolfParHintFrequencyOpt byte in Home bank (0=per_hole, 1=per_course)
-# Rudy hit count: `ld a, $XX` immediate byte at HiddenFigureFunc+20.
-# HiddenFigureFunc lives at bank 13 offset $4C80 (13:4c80), and the target
-# immediate byte is 20 bytes into the function (right after the second `ld hl`).
-# Vanilla source is `$04`; the AP option lets the player pick 1-10 without
-# touching the ROM layout. Re-audit if hidden_figure.asm changes above line 15.
-RUDY_HIT_POINTS_OFFSET           = 0x04CC94
+# Rudy hit count: the number in `ld a, $04` near the top of HiddenFigureFunc
+# (label HiddenFigureFunc.hit_points, 13:4d3d). Vanilla is 4; the option allows 1-10.
+# tools/check_rom_offsets.py checks this address after every build.
+RUDY_HIT_POINTS_OFFSET           = 0x04CD3D
 TREASURE_OB_PALS_OFFSET          = 0x09BCA0   # TreasureOBPals table (indexed by treasure ID)
 
 # Combined-item companion chains: collecting key → also grant value (chained).
