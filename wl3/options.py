@@ -475,11 +475,21 @@ class HiddenPassagesRevealed(Choice):
     default = 0
 
 
-class TransformationShuffle(Toggle):
+class TransformationShuffle(Choice):
     """Shuffle transformation abilities (Zombie, Vampire, Fire, etc.) as items.
-    When on, you must find each Form item to use that transformation via
-    Select+button combos; the forms are placed in logic. When off, behaves as vanilla"""
+    Off: behaves as vanilla.
+    Transformations: Allows you to use transformation abilities on-demand
+    via Select+button combos; the forms are placed in logic.
+    Transformations + QoL Forms: Same as above, plus extra form upgrades that the
+    original game doesn't have. For now: a second Roll Form (hold the roll 
+    buttons in the air to keep rolling instead of falling)."""
     display_name = "Transformation Shuffle"
+    option_off = 0
+    option_transformations = 1
+    option_transformations_and_qol_forms = 2
+    alias_false = 0
+    alias_true = 1
+    alias_on = 1
     default = 0
 
 

@@ -40,6 +40,7 @@ from .items import (
     TRANSFORM_SACRIFICED_TREASURES,
     TRANSFORM_UNLOCK_ITEMS,
     TRANSFORM_UNLOCK_PROGRESSIVE_COUNTS,
+    QOL_FORM_EXTRA_COPIES,
     ROOM_KEY_BASE_ITEM_ID,
     ROOM_KEY_ITEMS,
     TREASURE_TABLE,
@@ -411,7 +412,7 @@ class WL3World(World):
         # the form items are placed in logic and AP guarantees the
         # player has access to the right form before reaching those
         # rooms.
-        if self.options.enemizer:
+        if self.options.enemizer and not self.options.transformation_shuffle:
             self.options.transformation_shuffle.value = 1
 
         # Entrance Shuffle — precompute the permutation here so set_rules
@@ -524,6 +525,9 @@ class WL3World(World):
         if self.options.transformation_shuffle:
             for name in TRANSFORM_UNLOCK_ITEMS:
                 count = TRANSFORM_UNLOCK_PROGRESSIVE_COUNTS.get(name, 1)
+                # "Transformations + QoL Forms": the extra form upgrades.
+                if self.options.transformation_shuffle.value == 2:
+                    count += QOL_FORM_EXTRA_COPIES.get(name, 0)
                 for _ in range(count):
                     items.append(self.create_item(name))
 

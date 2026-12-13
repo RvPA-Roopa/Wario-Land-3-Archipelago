@@ -487,12 +487,24 @@ TRANSFORM_UNLOCK_ITEMS: Dict[str, WL3ItemData] = {
     "Yarn Form":            WL3ItemData(ap_id=TRANSFORM_UNLOCK_BASE_ITEM_ID + 9,  classification=ItemClassification.progression, tier_ids=[1, 2]),
     "Snowman Form":         WL3ItemData(ap_id=TRANSFORM_UNLOCK_BASE_ITEM_ID + 10, classification=ItemClassification.progression, tier_ids=[1, 3]),
     "Fire Form":            WL3ItemData(ap_id=TRANSFORM_UNLOCK_BASE_ITEM_ID + 11, classification=ItemClassification.progression, tier_ids=[1, 4]),
-    "Roll Form":            WL3ItemData(ap_id=TRANSFORM_UNLOCK_BASE_ITEM_ID + 12, classification=ItemClassification.progression, tier_ids=[1, 5]),
+    "Roll Form":            WL3ItemData(ap_id=TRANSFORM_UNLOCK_BASE_ITEM_ID + 12, classification=ItemClassification.progression, tier_ids=[1, 5, 1, 6]),  # tier 1=roll, tier 2=keep rolling through the air (TRANSFORM_AIR_ROLL_F)
 }
 
 # Progressive Vampire: 2 copies in the pool (tier 1 = Vampire, tier 2 = Bat).
 TRANSFORM_UNLOCK_PROGRESSIVE_COUNTS: Dict[str, int] = {
     "Progressive Vampire": 2,
+}
+
+# Extra copies added by Transformation Shuffle = "Transformations + QoL
+# Forms": upgrades the original game doesn't have, never needed in logic.
+# A further copy of a form gives its next tier (the next pair of tier_ids).
+#   Roll Form: 2nd copy = keep rolling through the air while the roll
+#   buttons are held (TRANSFORM_AIR_ROLL_F; TriggerRoll in the ROM).
+# To add another: give the form a further tier_ids pair, handle the copy in
+# the client (as ROLL_FORM_AP_ID) and in the ROM's GrantFormUnlock, and list
+# it here.
+QOL_FORM_EXTRA_COPIES: Dict[str, int] = {
+    "Roll Form": 1,
 }
 
 # Shop-sprite mapping for transform-unlock items. TRANSFORM_UNLOCK_ITEMS

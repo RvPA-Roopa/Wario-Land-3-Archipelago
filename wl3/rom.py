@@ -1388,6 +1388,7 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
     initial_keys = bytearray(25)                    # matches wKeyInventory
     initial_form_unlocks  = 0                       # OR'd into wTransformUnlocks
     initial_form_unlocks2 = 0                       # OR'd into wTransformUnlocks2
+    form_copies: dict = {}                          # form name -> copies seen so far
     for pre_item in world.multiworld.precollected_items[world.player]:
         name = pre_item.name
         if name in _KRT:
@@ -1399,7 +1400,11 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
         elif name in _TUI:
             # Form item: tier_ids = [byte_idx, bit_idx] (and possibly more
             # entries for progressive Vampire — first pair is the tier-1 bit).
-            byte_idx, bit_idx = _TUI[name].tier_ids[0:2]
+            # Each further copy of a two-tier form gives its next pair.
+            tiers = _TUI[name].tier_ids
+            tier = min(form_copies.get(name, 0), len(tiers) // 2 - 1)
+            form_copies[name] = form_copies.get(name, 0) + 1
+            byte_idx, bit_idx = tiers[tier * 2:tier * 2 + 2]
             if byte_idx == 0:
                 initial_form_unlocks  |= 1 << bit_idx
             else:
@@ -1956,7 +1961,9 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
     patch.write_token(APTokenTypes.WRITE, NON_STOP_CHESTS_OFFSET,
                       bytes([non_stop_chests]))
 
-    transformation_shuffle = int(world.options.transformation_shuffle)
+    # The ROM only asks "on or off" (TransformsRequireItems); the QoL forms
+    # choice (2) differs in the item pool, not in the ROM.
+    transformation_shuffle = 1 if int(world.options.transformation_shuffle) else 0
     patch.write_token(APTokenTypes.WRITE, TRANSFORMS_REQUIRE_ITEMS_OFFSET,
                       bytes([transformation_shuffle]))
 

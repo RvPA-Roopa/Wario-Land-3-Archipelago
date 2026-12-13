@@ -222,6 +222,10 @@ TRANSFORM_UNLOCK_AP_IDS: dict[int, list[tuple[int, int]]] = {
 
 # Progressive Vampire: 1st receipt sets bit 1 (Vampire), 2nd sets bit 6 (Bat).
 PROGRESSIVE_VAMPIRE_AP_ID = BASE_ITEM_ID + 500 + 1
+# Roll Form: the 1st copy sets wTransformUnlocks2 bit 5 (through
+# TRANSFORM_UNLOCK_AP_IDS); the 2nd also sets bit 6 (rolling through the air).
+ROLL_FORM_AP_ID = BASE_ITEM_ID + 500 + 12
+ROLL_FORM_AIR_BIT = 6
 
 KEY_BASE_LOC_ID  = 7_770_400        # AP location ID = KEY_BASE_LOC_ID + (owlevel-1)*4 + color
 COIN_BASE_LOC_ID = 7_770_500        # AP location ID = COIN_BASE_LOC_ID + (owlevel-1)*8 + coin_idx
@@ -1318,7 +1322,7 @@ class WL3Client(BizHawkClient):
             # Recount progressive items from scratch after a server reset.
             self._prog_counts = {}
             for net_item in ctx.items_received:
-                if net_item.item in PROGRESSIVE_ITEMS or net_item.item == PROGRESSIVE_VAMPIRE_AP_ID:
+                if net_item.item in PROGRESSIVE_ITEMS or net_item.item in (PROGRESSIVE_VAMPIRE_AP_ID, ROLL_FORM_AP_ID):
                     self._prog_counts[net_item.item] = self._prog_counts.get(net_item.item, 0) + 1
 
         # ---- Lazy-load the persistent "already-shown item index" from SRAM ----
@@ -1374,7 +1378,7 @@ class WL3Client(BizHawkClient):
             net_item = ctx.items_received[self._items_handled]
             ap_id = net_item.item
             self._cached_received.add(ap_id)
-            if ap_id in PROGRESSIVE_ITEMS or ap_id == PROGRESSIVE_VAMPIRE_AP_ID:
+            if ap_id in PROGRESSIVE_ITEMS or ap_id in (PROGRESSIVE_VAMPIRE_AP_ID, ROLL_FORM_AP_ID):
                 self._prog_counts[ap_id] = self._prog_counts.get(ap_id, 0) + 1
             # silent=True on catch-up batch only suppresses trap dispatch;
             # idempotent bit-sets (treasures, keys, transforms) still apply.
@@ -1579,6 +1583,11 @@ class WL3Client(BizHawkClient):
                 addr = ADDR_TRANSFORM_UNLOCKS_WRAM if byte_idx == 0 else ADDR_TRANSFORM_UNLOCKS2_WRAM
                 cur = (await read(ctx.bizhawk_ctx, [(addr, 1, "WRAM")]))[0][0]
                 new = cur | (1 << bit_idx)
+                # Second Roll Form. Counted from what was received, not from
+                # the game's bits: the ROM may have set bit 5 itself already.
+                if (ap_id == ROLL_FORM_AP_ID and byte_idx == 1
+                        and self._prog_counts.get(ROLL_FORM_AP_ID, 0) >= 2):
+                    new |= 1 << ROLL_FORM_AIR_BIT
                 if new != cur:
                     await write(ctx.bizhawk_ctx, [(addr, bytes([new]), "WRAM")])
             logger.debug(f"[WL3] Transform unlock AP {ap_id} applied")
@@ -3169,6 +3178,9 @@ class WL3Client(BizHawkClient):
             want1 |= (1 << 1)
         if prog_vamp_count >= 2:
             want1 |= (1 << 6)
+        # Roll Form: the 2nd copy is rolling through the air.
+        if self._prog_counts.get(ROLL_FORM_AP_ID, 0) >= 2:
+            want2 |= (1 << ROLL_FORM_AIR_BIT)
 
         if want1 == 0 and want2 == 0:
             return  # nothing to sync
