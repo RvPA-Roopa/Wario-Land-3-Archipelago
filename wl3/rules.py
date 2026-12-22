@@ -24,7 +24,7 @@ Level unlock table:
   Torch                            → E7
 """
 
-from typing import TYPE_CHECKING, List
+from typing import TYPE_CHECKING
 
 from BaseClasses import CollectionState, LocationProgressType
 
@@ -48,10 +48,6 @@ MUSIC_BOXES = [
 
 def has(item: str, state: CollectionState, player: int) -> bool:
     return state.has(item, player)
-
-
-def has_all(items: List[str], state: CollectionState, player: int) -> bool:
-    return all(state.has(i, player) for i in items)
 
 
 def has_overalls_1(state, player): return state.count("Progressive Overalls", player) >= 1
