@@ -75,10 +75,6 @@ LOCATION_TABLE: Dict[str, WL3LocationData] = _build_location_table()
 
 assert len(LOCATION_TABLE) == 100, f"Expected 100 locations, got {len(LOCATION_TABLE)}"
 
-# Reverse lookup: ap_id → location name
-ID_TO_LOCATION: Dict[int, str] = {loc.ap_id: name for name, loc in LOCATION_TABLE.items()}
-
-
 # ---------------------------------------------------------------------------
 # Key locations  (one per level × color; IDs 7_770_400 – 7_770_499)
 # ---------------------------------------------------------------------------

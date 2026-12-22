@@ -10,7 +10,7 @@ import os
 from typing import Any, ClassVar, Dict, List
 
 import settings as ap_settings
-from BaseClasses import Item, ItemClassification, Location, Tutorial
+from BaseClasses import Item, ItemClassification, Tutorial
 from Fill import fill_restrictive
 
 from worlds.AutoWorld import WebWorld, World
@@ -46,7 +46,7 @@ from .items import (
     TREASURE_TABLE,
     WL3ItemData,
 )
-from .locations import BASE_LOC_ID, BOSS_DEFEAT_LOCATION_TABLE, COIN_BLOCK_LOCATION_TABLE, COIN_LOCATION_TABLE, DOOR_SIGN_LOCATION_TABLE, KEY_LOCATION_TABLE, LOCATION_TABLE, SHOP_LOCATION_TABLE, WL3LocationData
+from .locations import BASE_LOC_ID, BOSS_DEFEAT_LOCATION_TABLE, COIN_BLOCK_LOCATION_TABLE, COIN_LOCATION_TABLE, DOOR_SIGN_LOCATION_TABLE, KEY_LOCATION_TABLE, LOCATION_TABLE, SHOP_LOCATION_TABLE
 from Options import OptionGroup
 from .options import (WL3Options, KeyShuffle, CombinedItems, BossDefeats,
                       GolfPrice, GolfBuilding, IHateGolf,
@@ -94,15 +94,6 @@ RANDOM_START_ELIGIBLE_COMBINED = [
     ("Torch",),
 ]
 
-# The 5 vanilla music box chest locations (original game placements)
-VANILLA_MUSIC_BOX_LOCATIONS = [
-    "Out of the Woods - Blue Chest",       # Gold Music Box
-    "Sea Turtle Rocks - Grey Chest",       # Green Music Box
-    "A Town in Chaos - Red Chest",         # Blue Music Box
-    "The Grasslands - Grey Chest",         # Yellow Music Box
-    "The Stagnant Swamp - Green Chest",    # Red Music Box
-]
-
 # All 10 boss chest locations
 BOSS_CHEST_LOCATIONS = [
     "The Grasslands - Grey Chest",         # Wormwould
@@ -117,31 +108,8 @@ BOSS_CHEST_LOCATIONS = [
     "Desert Ruins - Blue Chest",           # Yellow Belly
 ]
 
-BOSS_DEFEAT_LOCATIONS = [
-    "Wormwould - Defeated",
-    "Shoot - Defeated",
-    "Scowler - Defeated",
-    "Jamano - Defeated",
-    "Anonster - Defeated",
-    "Wolfenboss - Defeated",
-    "Pesce - Defeated",
-    "Muddee - Defeated",
-    "Doll Boy - Defeated",
-    "Yellow Belly - Defeated",
-]
-
-
 class WL3Item(Item):
     game = "Wario Land 3"
-
-
-class WL3Location(Location):
-    game = "Wario Land 3"
-
-    def __init__(self, player: int, name: str, address: int,
-                 loc_data: WL3LocationData, parent=None):
-        super().__init__(player, name, address, parent)
-        self.loc_data = loc_data
 
 
 class WL3WebWorld(WebWorld):

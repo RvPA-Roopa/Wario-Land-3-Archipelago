@@ -52,12 +52,6 @@ THROWABLE_VRAM_SLOTS_PER_BUCKET = (0, 1, 2, 3)   # one throwable slot per bucket
 
 DUMMY_OBJECT_DATA_ADDR = 0x441c  # sym: 19:441c DummyObjectData (was stale $43c3 → spawned Kushimushi from padded barrel slots)
 
-# Walkable data labels (enemies that double as stepping stones).
-WALKABLE_DATA_LABELS = {
-    "FutamoguData", "SmallLeafData", "WebberData", "SnakeData",
-    "Dragonfly2Data", "StoveData",
-}
-
 # Paired-enemy constraint (Sun1/Sun2 etc. share data, must always be picked
 # together with the "1" in slot 0 and the "2" in slot 1).
 PAIRED_GFX = {
@@ -645,12 +639,6 @@ def _group_signature(rec: dict) -> tuple | None:
         else:
             sig.append(("U", cnt))
     return tuple(sig)
-
-
-def _group_has_walkable_or_platform_gfx(rec: dict) -> bool:
-    """True if any of the group's 4 gfx slots loads a platform_vehicle /
-    progression / boss label. Precomputed by build_apworld_enemizer_data."""
-    return rec["has_walkable_gfx"]
 
 
 # ---------------------------------------------------------------------------

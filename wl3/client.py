@@ -1715,14 +1715,6 @@ class WL3Client(BizHawkClient):
                 tid = first_tid   # a treasure, or the door key icon
         self._enqueue_item_popup(tid)
 
-    def _trigger_item_popup_for_received(self, ap_id: int) -> None:
-        """Enqueue an icon-above-Wario popup for an AP-delivered item.
-        Handles regular treasures, combined items, progressive tiers,
-        Form unlocks, and keys/keyrings. Traps and unknown items fall
-        back to TreasureGfx[0]."""
-        tid = self._resolve_popup_tid(ap_id)
-        self._enqueue_item_popup(tid)
-
     # Form (TRANSFORM_UNLOCK_ITEMS) — tier_ids there stores (byte_idx, bit_idx)
     # pairs for the wTransformUnlocks bits, NOT a treasure_id, so we can't
     # read it directly. Map each Form's AP ID to its TREASURE_*_FORM tid

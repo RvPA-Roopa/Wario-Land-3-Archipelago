@@ -1213,8 +1213,6 @@ SIDE_TABLE_CODES: Dict[int, int] = {
        for item in ROOM_KEY_ITEMS.values()},
 }
 
-TRANSFORM_UNLOCK_AP_IDS_SET: set = {item.ap_id for item in TRANSFORM_UNLOCK_ITEMS.values()}
-
 # Treasures removed from the pool when Transformation Shuffle is ON.
 # Each is "replaced" by the corresponding Form item in the pool.
 TRANSFORM_SACRIFICED_TREASURES: Set[str] = {
