@@ -194,6 +194,62 @@ class MusicShuffle(Choice):
     default = 0
 
 
+class WarioLand2Music(Toggle):
+    """EXPERIMENTAL. Every level plays a song from Wario Land II instead of
+    its own. The songs are copied from your own Wario Land II (USA, Europe)
+    Game Boy Color ROM when the game is patched: set its path in host.yaml
+    (wl3_options: wl2_rom_file). Without it the levels keep their normal
+    music. Replaces Music Shuffle for the levels. With another game's music
+    option also on, the levels are shared out between the games."""
+    display_name = "Wario Land II Music"
+    default = 0
+
+
+class PokemonCrystalMusic(Toggle):
+    """EXPERIMENTAL. The first level (Out of the Woods) plays Goldenrod City
+    and every other level a random song from Pokemon Crystal, translated
+    from your own Pokemon Crystal (USA, Europe) (Rev 1) ROM when the game is
+    patched: set its path in host.yaml (wl3_options: crystal_rom_file).
+    Without the ROM the levels keep their music. With another game's
+    music option also on, the levels are shared out between the games
+    (and Goldenrod City is one song among the others)."""
+    display_name = "Pokemon Crystal Music"
+    default = 0
+
+
+class OracleOfAgesMusic(Toggle):
+    """EXPERIMENTAL. Every level plays a random song from The Legend of
+    Zelda: Oracle of Ages, translated from your own Oracle of Ages (USA,
+    Australia) ROM when the game is patched: set its path in host.yaml
+    (wl3_options: oracle_ages_rom_file). Without the ROM the levels keep
+    their music. With another game's music option also on, the levels are shared out
+    between the games."""
+    display_name = "Oracle of Ages Music"
+    default = 0
+
+
+class OracleOfSeasonsMusic(Toggle):
+    """EXPERIMENTAL. Every level plays a random song from The Legend of
+    Zelda: Oracle of Seasons, translated from your own Oracle of Seasons
+    (USA, Australia) ROM when the game is patched: set its path in host.yaml
+    (wl3_options: oracle_seasons_rom_file). Without the ROM the levels keep
+    their music. With another game's music option also on, the levels are shared out
+    between the games."""
+    display_name = "Oracle of Seasons Music"
+    default = 0
+
+
+class LinksAwakeningMusic(Toggle):
+    """EXPERIMENTAL. Every level plays a random song from The Legend of
+    Zelda: Link's Awakening DX, translated from your own Link's Awakening DX
+    ROM when the game is patched: set its path in host.yaml (wl3_options:
+    ladx_rom_file). Without the ROM the levels keep their music. With
+    another game's music option also on, the levels are shared out between
+    the games."""
+    display_name = "Link's Awakening Music"
+    default = 0
+
+
 class EnemyPaletteShuffle(Toggle):
     """Randomize enemy sprite palettes."""
     display_name = "Enemy Palette Shuffle"
@@ -611,6 +667,11 @@ class WL3Options(PerGameCommonOptions):
     key_shuffle:                  KeyShuffle
     keyring_count:                KeyringCount
     transformation_shuffle:       TransformationShuffle
+    wario_land_2_music:           WarioLand2Music
+    pokemon_crystal_music:        PokemonCrystalMusic
+    oracle_of_ages_music:         OracleOfAgesMusic
+    oracle_of_seasons_music:      OracleOfSeasonsMusic
+    links_awakening_music:        LinksAwakeningMusic
     rudy_hit_points:              RudyHitPoints
     door_shuffle:                 DoorShuffle
     # QoL

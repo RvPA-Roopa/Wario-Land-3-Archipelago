@@ -54,7 +54,8 @@ from .options import (WL3Options, KeyShuffle, CombinedItems, BossDefeats,
                       StartWith, ReduceFlashing, NonStopChests, InGameMessages,
                       MapTracking,
                       TrapFill, TrapWeights, LocalFillPercent,
-                      MusicShuffle, EnemyPaletteShuffle, LevelBGPaletteShuffle,
+                      MusicShuffle, WarioLand2Music, PokemonCrystalMusic, OracleOfAgesMusic,
+                      OracleOfSeasonsMusic, LinksAwakeningMusic, EnemyPaletteShuffle, LevelBGPaletteShuffle,
                       OverworldBGPaletteShuffle,
                       WarioPaletteShuffle, WarioColors,
                       DifficultyOptions, MinorGlitches,
@@ -133,7 +134,10 @@ class WL3WebWorld(WebWorld):
                                        MapTracking,
                                        TrapFill, TrapWeights, LocalFillPercent,
                                        RudyHitPoints]),
-        OptionGroup("Cosmetics", [MusicShuffle, OverworldBGPaletteShuffle,
+        OptionGroup("Cosmetics", [MusicShuffle, WarioLand2Music, PokemonCrystalMusic,
+                                  OracleOfAgesMusic, OracleOfSeasonsMusic,
+                                  LinksAwakeningMusic,
+                                  OverworldBGPaletteShuffle,
                                   LevelBGPaletteShuffle, EnemyPaletteShuffle,
                                   WarioPaletteShuffle, WarioColors]),
         # OptionGroup("Entrance Rando (experimental)", [EntranceShuffle]),
@@ -154,7 +158,47 @@ class WL3Settings(ap_settings.Group):
         required = False
         ut_dialog_name = "Select the Wario Land 3 map pack (WL3AP.zip)"
 
+    class WL2RomFile(ap_settings.UserFilePath):
+        """Optional: your Wario Land II (USA, Europe) Game Boy Color ROM,
+        for the Wario Land II Music option. Empty: that option does nothing."""
+        required = False
+        description = "Wario Land II ROM File (optional)"
+        md5s = []
+
     rom_file:  RomFile = RomFile(RomFile.copy_to)
+    class CrystalRomFile(ap_settings.UserFilePath):
+        """Optional: your Pokemon Crystal (USA, Europe) (Rev 1) ROM, for the
+        Pokemon Crystal Music option. Empty: that option does nothing."""
+        required = False
+        description = "Pokemon Crystal ROM File (optional)"
+        md5s = []
+
+    class OracleAgesRomFile(ap_settings.UserFilePath):
+        """Optional: your Zelda: Oracle of Ages (USA, Australia) ROM, for the
+        Oracle of Ages Music option. Empty: that option does nothing."""
+        required = False
+        description = "Oracle of Ages ROM File (optional)"
+        md5s = []
+
+    class OracleSeasonsRomFile(ap_settings.UserFilePath):
+        """Optional: your Zelda: Oracle of Seasons (USA, Australia) ROM, for
+        the Oracle of Seasons Music option. Empty: that option does nothing."""
+        required = False
+        description = "Oracle of Seasons ROM File (optional)"
+        md5s = []
+
+    class LadxRomFile(ap_settings.UserFilePath):
+        """Optional: your Zelda: Link's Awakening DX ROM, for the Link's
+        Awakening Music option. Empty: that option does nothing."""
+        required = False
+        description = "Link's Awakening DX ROM File (optional)"
+        md5s = []
+
+    wl2_rom_file: WL2RomFile | str = ""
+    crystal_rom_file: CrystalRomFile | str = ""
+    oracle_ages_rom_file: OracleAgesRomFile | str = ""
+    oracle_seasons_rom_file: OracleSeasonsRomFile | str = ""
+    ladx_rom_file: LadxRomFile | str = ""
     ut_pack_path: UTPackPath | str = UTPackPath()
     # (.apwl3 files are opened by the standard BizHawk client, through
     # WL3Client.patch_suffix: it patches, starts EmuHawk and connects to the
@@ -635,6 +679,10 @@ class WL3World(World):
         # to log in (client.py set_auth). A ROM from another seed has bytes
         # the room doesn't know, so the server refuses it.
         self.auth = self.random.randbytes(16)
+        # The levels' music from other games (rom.py write_tokens puts the
+        # plan in the patch).
+        from .rom import plan_music
+        self.music_plan = plan_music(self)
 
     def modify_multidata(self, multidata: Dict[str, Any]) -> None:
         token = base64.b64encode(self.auth).decode("ascii")

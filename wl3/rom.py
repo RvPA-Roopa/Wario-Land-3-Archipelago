@@ -406,6 +406,99 @@ def _build_key_portrait() -> bytes:
 
 KEY_PORTRAIT_TILES = _build_key_portrait()
 LEVEL_MUSIC_OFFSET               = 0x03FE40   # LevelMusic table (25 levels × 16 bytes = 400 bytes)
+SOUND_HEADERS_OFFSET             = 0x031566   # SoundHeaders (8 bytes a sound; sound id N is entry N-1)
+IMPORTED_MUSIC_OFFSET            = 0x174000   # ImportedMusic1: banks $5d-$5f, kept empty for apply_wl2_music
+CONVERTED_MUSIC_OFFSET           = 0x168000   # ConvertedMusic1: the first of CONVERTED_MUSIC_BANKS
+WAVE_SAMPLES_EXT_OFFSET          = 0x033B48   # WaveSamplesExt: the wave channel's waveforms, 16 bytes each;
+                                              # 12 of the game's ($10-$1b), then 36 spare slots:
+                                              # $1c-$25 Pokemon Crystal's, $26-$3f handed out as needed
+WAVEFORM_FIRST_FREE      = 0x26
+WAVEFORM_LAST            = 0x3f
+# banks the build keeps empty ($ff) for translated songs (audio.asm, ConvertedMusic1-8)
+CONVERTED_MUSIC_BANKS    = (0x5a, 0x5b, 0x5c, 0x59, 0x4a, 0x4b, 0x4c, 0x4d)
+CONVERTED_FIRST_MUSIC_ID = 0x6a               # the unused sound headers after Wario Land II's
+CONVERTED_LAST_MUSIC_ID  = 0x100
+
+
+def _place_converted_song(rom: bytearray, convert):
+    """Put a translated song in the next free space of the converted-music
+    banks and give it the next unused sound header. convert(address) ->
+    (bytes, header offset, channel count, loops); it may raise ValueError.
+    -> the song's sound id, or None when there is no room left. Keeps no
+    state of its own (it reads the ROM), so every music option can use it."""
+    first = bytes(rom[SOUND_HEADERS_OFFSET:SOUND_HEADERS_OFFSET + 8])
+    sound_id = None
+    for candidate in range(CONVERTED_FIRST_MUSIC_ID, CONVERTED_LAST_MUSIC_ID + 1):
+        entry = SOUND_HEADERS_OFFSET + 8 * (candidate - 1)
+        if bytes(rom[entry:entry + 8]) == first:          # still the build's filler header
+            sound_id = candidate
+            break
+    if sound_id is None:
+        return None
+    bank_index, used = 0, 0
+    for i, bank in enumerate(CONVERTED_MUSIC_BANKS):
+        data = bytes(rom[bank * 0x4000:(bank + 1) * 0x4000]).rstrip(b"\xff")
+        if data:
+            bank_index, used = i, len(data)
+    size = len(convert(0x4000)[0])        # the size does not depend on the address
+    if used + size > 0x4000:
+        bank_index, used = bank_index + 1, 0
+    if bank_index >= len(CONVERTED_MUSIC_BANKS):
+        return None
+    blob, header_at, channels, _loops = convert(0x4000 + used)
+    dst = CONVERTED_MUSIC_BANKS[bank_index] * 0x4000 + used
+    rom[dst:dst + len(blob)] = blob
+    addr = 0x4000 + used + header_at
+    entry = SOUND_HEADERS_OFFSET + 8 * (sound_id - 1)
+    rom[entry:entry + 8] = bytes([addr & 0xFF, addr >> 8, CONVERTED_MUSIC_BANKS[bank_index],
+                                  first[3], first[4], first[5], channels, 0])
+    return sound_id
+
+
+def _alloc_waveform(rom: bytearray, data: bytes):
+    """-> the WL3 timbre of a spare waveform slot holding these 16 bytes
+    (copied from another game's ROM), writing them to the first empty slot
+    if no slot has them yet. None: no slot left."""
+    data = bytes(data)
+    if len(data) != 16 or not any(data):
+        return None                       # an empty slot is all zeros: it cannot hold silence
+    for timbre in range(WAVEFORM_FIRST_FREE, WAVEFORM_LAST + 1):
+        at = WAVE_SAMPLES_EXT_OFFSET + 16 * (timbre - 0x10)
+        have = bytes(rom[at:at + 16])
+        if have == data:
+            return timbre
+        if not any(have):
+            rom[at:at + 16] = data
+            return timbre
+    return None
+
+# --- Wario Land II music (apply_wl2_music) ---
+# WL2 uses an earlier version of WL3's sound driver: same song format, same
+# commands, same instruments. Its three music banks are copied whole from
+# the player's own WL2 ROM into WL3's banks $5d-$5f, where every song keeps
+# its address, and each song gets one of the unused sound headers after
+# WL3's own music (ids $3b up). Nothing of WL2 is in the apworld: only where
+# its songs are, for this one ROM (the hash below).
+WL2_ROM_SHA1    = "ae37915058035df4ceedd72d709f91efb4878eff"   # Wario Land II (USA, Europe) GBC
+WL2_MUSIC_BANKS = (0x19, 0x1a, 0x1b)          # copied to IMPORTED_MUSIC_OFFSET, in this order
+WL3_IMPORT_BANK = 0x5d
+WL2_FIRST_MUSIC_ID = 0x3b                     # first unused sound header (NUM_MUSICS + 1)
+# (WL2 bank, address, channels, loops). Found by scanning the ROM for song
+# headers whose channels read cleanly as WL3 commands; not yet named.
+WL2_SONGS = [
+    (0x19, 0x4545, 4, 1), (0x19, 0x47b0, 4, 1), (0x19, 0x493a, 3, 1), (0x19, 0x4d53, 4, 1),
+    (0x19, 0x51af, 4, 1), (0x19, 0x54a2, 3, 1), (0x19, 0x5748, 2, 1), (0x19, 0x59fb, 3, 1),
+    (0x19, 0x6012, 3, 1), (0x19, 0x63a1, 4, 1), (0x19, 0x6613, 2, 1), (0x19, 0x694a, 3, 1),
+    (0x19, 0x6bcc, 4, 1), (0x19, 0x6f68, 4, 1), (0x19, 0x7216, 4, 1), (0x19, 0x745e, 3, 1),
+    (0x19, 0x76e2, 2, 1), (0x19, 0x79bf, 3, 1), (0x19, 0x7af9, 3, 1), (0x19, 0x7d58, 3, 0),
+    (0x19, 0x7ede, 4, 1), (0x1a, 0x4328, 4, 1), (0x1a, 0x4797, 4, 1), (0x1a, 0x4d5a, 4, 1),
+    (0x1a, 0x531f, 4, 1), (0x1a, 0x53cf, 3, 0), (0x1a, 0x5516, 4, 1), (0x1a, 0x56e5, 4, 1),
+    (0x1a, 0x57ba, 4, 0), (0x1a, 0x5a6b, 3, 1), (0x1a, 0x5be6, 3, 1), (0x1a, 0x5d2c, 3, 1),
+    (0x1a, 0x5ebf, 3, 1), (0x1a, 0x5f97, 2, 1), (0x1a, 0x607b, 3, 1), (0x1a, 0x6200, 3, 1),
+    (0x1a, 0x62a2, 2, 1), (0x1a, 0x64ba, 4, 0), (0x1a, 0x657a, 4, 0), (0x1a, 0x678b, 4, 1),
+    (0x1a, 0x698d, 3, 1), (0x1a, 0x78cd, 4, 0), (0x1a, 0x7adc, 3, 1), (0x1b, 0x454d, 4, 1),
+    (0x1b, 0x471c, 2, 1), (0x1b, 0x4a4d, 4, 1), (0x1b, 0x4f74, 4, 1),
+]
 MUSIC_BOXES_REQUIRED_OFFSET      = 0x080F85   # MusicBoxesRequired byte in Bank 20
 BOSSES_REQUIRED_OFFSET           = 0x081070   # BossesRequired byte in Bank 20 (0 = boss wincon disabled)
 VICTORY_CONDITION_OPT_OFFSET     = 0x081071   # VictoryConditionOpt byte in Bank 20 (0=music_boxes, 1=bosses)
@@ -414,6 +507,7 @@ RICHTERTOFFEN_SHAKE_OFFSET       = 0x041106   # CountRichtertoffenFunc.LandShake
 AP_OVERWORLD_MSGS_OFFSET         = 0x05BFEF   # APOverworldMsgs: 1 = the ROM shows overworld messages itself (read by the client)
 HUD_CHECK_LISTS_OFFSET           = 0x058900   # HudCheckLists in Bank $16 (pinned): the HUD strip's check flags per level (_hud_check_lists)
 HUD_CHECK_LISTS_SIZE             = 0x580      # (treasure_constants.asm)
+SONG_TITLES_OFFSET               = 0x059400   # SongTitles (bank $16, pinned): 25 levels x 40 bytes; the line the pause menu's sign scrolls
 AP_AUTH_TOKEN_OFFSET             = 0x05BFF0   # APAuthToken: the last 16 bytes of Bank $16 (pinned); the client logs in with them (client.py set_auth)
 AP_CHECK_COUNT_MASK_OFFSET       = 0x004D4C   # RecomputeAPChecksCollected.mask in Bank 1 (AP_CHECKS_* bits: the kinds of check counted)
 START_WITH_AXE_OFFSET            = 0x080F86   # StartWithAxeOpt byte in Bank 20
@@ -526,6 +620,57 @@ _LEVEL_MUSIC = [
     (0x03, 0x03),  # Forest of Fear
 ]
 
+# The songs' names by the first stage that plays each (WL2's own level
+# music table, bank 2 $71e6); key = the place in WL2_SONGS. The others are
+# scene music, not named yet.
+WL2_SONG_NAMES = {
+    0: 'Return the hen to her nest',
+    1: 'Drop the anchor',
+    2: 'Storm the castle',
+    3: 'Escape from the woods',
+    4: 'Go down to the cellar',
+    5: 'Defeat the giant spear man',
+    6: 'Turn off the alarm clock',
+    7: 'Turn off the giant faucet',
+    8: 'Get in the Tea Cup',
+    9: 'Defeat the giant snake',
+    10: 'Stop that train',
+    11: 'Through the thorny maze',
+    12: 'Escape from the factory',
+    13: 'Escape from the Tea Cup',
+    14: 'Up on the rooftop',
+    15: 'Defeat Bobo',
+    16: 'Stop that train',
+    17: 'Defeat four ducks',
+    18: 'Escape from the ruins',
+    43: "Steal the Syrup's treasure",
+}
+
+_SIGN_GLYPHS = {ch: i for i, ch in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")}
+_SIGN_GLYPHS.update({" ": 0x24, "-": 0x25, "&": 0x26, "'": 0x27, ".": 0x28, ",": 0x29, "!": 0x2A, "?": 0x2B})
+
+
+# MsgFontTiles' glyph numbers (tools/build_msg_font.py GLYPH_ORDER)
+_MSG_GLYPHS = {ch: i for i, ch in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -&.'")}
+
+
+def _song_title(song: str, game: str) -> bytes:
+    """A SongTitles entry (40 bytes): the line the pause menu's sign scrolls,
+    "SONG - GAME" in the message font's glyphs, then $ff. The sign takes 38 letters;
+    a song too long to have its game named too goes without it."""
+    song, game = song.upper(), game.upper()
+    line = song + " - " + game
+    if len(line) > 38:
+        line = song[:38]
+    out = bytes(_MSG_GLYPHS.get(ch, 0x24) for ch in line)
+    return out + b"\xff" * (40 - len(out))
+
+
+def _write_song_title(rom: bytearray, level: int, song: str, game: str) -> None:
+    dst = SONG_TITLES_OFFSET + 40 * level
+    rom[dst:dst + 40] = _song_title(song, game)
+
+
 def _build_level_music_table(pairs) -> bytes:
     """Encode (day_id, night_id) pairs into the LevelMusic table format.
     Each entry = 4×dw day_id + 4×dw night_id (16 bytes, little-endian)."""
@@ -566,6 +711,16 @@ class WL3ProcedurePatch(APProcedurePatch, APTokenMixin):
         # color-consistent with the vanilla rooms. enemizer_params.json
         # is only included in the .apwl3 if the Enemizer option is on.
         ("apply_enemizer",        ["enemizer_params.json", "palette_params.json"]),
+        # Wario Land II music: only does anything with the option on and a
+        # WL2 ROM set in host.yaml (wl3_options.wl2_rom_file).
+        ("apply_wl2_music",       ["wl2_music.json"]),
+        # Pokemon Crystal music: the same, with wl3_options.crystal_rom_file.
+        ("apply_crystal_music",   ["crystal_music.json"]),
+        # Oracle of Ages / Seasons music: the same, with
+        # wl3_options.oracle_ages_rom_file / oracle_seasons_rom_file.
+        ("apply_oracle_music",    ["oracle_music.json"]),
+        # Link's Awakening DX music: the same, with wl3_options.ladx_rom_file.
+        ("apply_ladx_music",      ["ladx_music.json"]),
     ]
 
     @classmethod
@@ -639,6 +794,223 @@ class WL3PatchExtension(APPatchExtension):
         rom[SIGN_ARROW_GLYPHS_OFFSET:SIGN_ARROW_GLYPHS_OFFSET + len(encoded)] = encoded
         for offset, data in _build_vanilla_font_tiles(font):
             rom[offset:offset + len(data)] = data
+        return bytes(rom)
+
+    @staticmethod
+    def apply_wl2_music(caller, rom: bytes, params_filename: str) -> bytes:
+        """Wario Land II Music option: copy WL2's music banks from the
+        player's own WL2 ROM and give the levels the songs the seed chose.
+        Without a usable WL2 ROM nothing is changed (WL3's music plays)."""
+        import hashlib
+        import json
+        import logging
+        log = logging.getLogger("WL3")
+        raw = caller.get_file(params_filename)
+        if not raw:
+            return rom
+        params = json.loads(raw.decode("utf-8"))
+        if not params.get("enabled"):
+            return rom
+        opts = get_settings().wl3_options
+        path = opts.get("wl2_rom_file", "") if isinstance(opts, dict) else getattr(opts, "wl2_rom_file", "")
+        path = str(path or "")
+        if not path or not os.path.isfile(path):
+            log.warning("Wario Land II Music: no WL2 ROM set (host.yaml, wl3_options: "
+                        "wl2_rom_file). The levels keep Wario Land 3's music.")
+            return rom
+        with open(path, "rb") as f:
+            wl2 = f.read()
+        if hashlib.sha1(wl2).hexdigest() != WL2_ROM_SHA1:
+            log.warning("Wario Land II Music: %s is not the Wario Land II (USA, Europe) "
+                        "Game Boy Color ROM. The levels keep Wario Land 3's music.", path)
+            return rom
+        rom = bytearray(rom)
+        # the three music banks, unchanged
+        for i, bank in enumerate(WL2_MUSIC_BANKS):
+            dst = IMPORTED_MUSIC_OFFSET + i * 0x4000
+            rom[dst:dst + 0x4000] = wl2[bank * 0x4000:(bank + 1) * 0x4000]
+        # a sound header for each song; the fields other than the address,
+        # bank and channel count are those of WL3's first song
+        first = bytes(rom[SOUND_HEADERS_OFFSET:SOUND_HEADERS_OFFSET + 8])
+        for i, (bank, addr, channels, _loops) in enumerate(WL2_SONGS):
+            entry = SOUND_HEADERS_OFFSET + 8 * (WL2_FIRST_MUSIC_ID + i - 1)
+            new_bank = WL3_IMPORT_BANK + WL2_MUSIC_BANKS.index(bank)
+            rom[entry:entry + 8] = bytes([addr & 0xFF, addr >> 8, new_bank,
+                                          first[3], first[4], first[5], channels, 0])
+        # the levels: [level 0-24, day song, night song] (indices into WL2_SONGS)
+        for level, day, night in params.get("levels", []):
+            pair = [(WL2_FIRST_MUSIC_ID + day, WL2_FIRST_MUSIC_ID + night)]
+            table = _build_level_music_table(pair)
+            dst = LEVEL_MUSIC_OFFSET + 16 * level
+            rom[dst:dst + 16] = table
+            _write_song_title(rom, level, WL2_SONG_NAMES.get(day, "Song %d" % (day + 1)), "Wario Land II")
+        return bytes(rom)
+
+    @staticmethod
+    def apply_crystal_music(caller, rom: bytes, params_filename: str) -> bytes:
+        """Pokemon Crystal Music option: translate the songs the seed chose
+        from the player's own Crystal ROM (crystal_music.py) and give them
+        to the levels. Without a usable Crystal ROM nothing is changed."""
+        import hashlib
+        import json
+        import logging
+        from . import crystal_music as cm
+        log = logging.getLogger("WL3")
+        raw = caller.get_file(params_filename)
+        if not raw:
+            return rom
+        params = json.loads(raw.decode("utf-8"))
+        if not params.get("enabled"):
+            return rom
+        opts = get_settings().wl3_options
+        path = opts.get("crystal_rom_file", "") if isinstance(opts, dict) else getattr(opts, "crystal_rom_file", "")
+        path = str(path or "")
+        if not path or not os.path.isfile(path):
+            log.warning("Pokemon Crystal Music: no Crystal ROM set (host.yaml, wl3_options: "
+                        "crystal_rom_file). The levels keep their music.")
+            return rom
+        with open(path, "rb") as f:
+            crystal = f.read()
+        if hashlib.sha1(crystal).hexdigest() != cm.CRYSTAL_ROM_SHA1:
+            log.warning("Pokemon Crystal Music: %s is not Pokemon Crystal (USA, Europe) "
+                        "(Rev 1). The levels keep their music.", path)
+            return rom
+        rom = bytearray(rom)
+        # Crystal's waveforms, into the spare waveform slots its songs are written for
+        dst = WAVE_SAMPLES_EXT_OFFSET + 16 * (cm.WAVEFORM_FIRST - 0x10)
+        rom[dst:dst + 16 * cm.NUM_WAVES] = crystal[cm.WAVES:cm.WAVES + 16 * cm.NUM_WAVES]
+        placed: dict = {}              # Crystal song -> WL3 sound id
+        for level, song in params.get("levels", []):
+            if song not in placed:
+                try:
+                    sound_id = _place_converted_song(
+                        rom, lambda addr, song=song: cm.convert_song(crystal, song, addr))
+                except ValueError as e:
+                    log.warning("Pokemon Crystal Music: song %d not translated (%s).", song, e)
+                    continue
+                if sound_id is None:
+                    log.warning("Pokemon Crystal Music: no room left for song %d.", song)
+                    continue
+                placed[song] = sound_id
+            sound_id = placed[song]
+            dst = LEVEL_MUSIC_OFFSET + 16 * level
+            rom[dst:dst + 16] = _build_level_music_table([(sound_id, sound_id)])
+            _write_song_title(rom, level, cm.SONG_NAMES.get(song, "Song %d" % song), "Pokemon Crystal")
+        return bytes(rom)
+
+    @staticmethod
+    def apply_oracle_music(caller, rom: bytes, params_filename: str) -> bytes:
+        """Oracle of Ages / Seasons Music options: translate the songs the
+        seed chose from the player's own Oracle ROMs (oracle_music.py) and
+        give them to the levels. A level whose game has no usable ROM set
+        keeps its music."""
+        import json
+        import hashlib
+        import logging
+        from . import oracle_music as om
+        log = logging.getLogger("WL3")
+        raw = caller.get_file(params_filename)
+        if not raw:
+            return rom
+        params = json.loads(raw.decode("utf-8"))
+        if not params.get("enabled"):
+            return rom
+        opts = get_settings().wl3_options
+        roms: dict = {}                # game -> (ROM bytes, song table address) or None
+
+        def game_rom(game: str):
+            if game not in roms:
+                roms[game] = None
+                key = "oracle_%s_rom_file" % game
+                path = opts.get(key, "") if isinstance(opts, dict) else getattr(opts, key, "")
+                path = str(path or "")
+                if not path or not os.path.isfile(path):
+                    log.warning("Oracle Music: no Oracle of %s ROM set (host.yaml, wl3_options: "
+                                "%s). Its levels keep their music.", game.capitalize(), key)
+                else:
+                    with open(path, "rb") as f:
+                        data = f.read()
+                    found = om.GAMES.get(hashlib.sha1(data).hexdigest())
+                    if found is None or game not in found[0].lower():
+                        log.warning("Oracle Music: %s is not Oracle of %s (USA, Australia). "
+                                    "Its levels keep their music.", path, game.capitalize())
+                    else:
+                        roms[game] = (data, found[1])
+            return roms[game]
+
+        rom = bytearray(rom)
+        placed: dict = {}              # (game, song) -> WL3 sound id
+        for level, game, song in params.get("levels", []):
+            source = game_rom(game)
+            if source is None:
+                continue
+            if (game, song) not in placed:
+                data, table = source
+                try:
+                    sound_id = _place_converted_song(
+                        rom, lambda addr, song=song: om.convert_song(
+                            data, table, song, addr, lambda wave: _alloc_waveform(rom, wave)))
+                except ValueError as e:
+                    log.warning("Oracle Music: %s song %d not translated (%s).", game, song, e)
+                    continue
+                if sound_id is None:
+                    log.warning("Oracle Music: no room left for %s song %d.", game, song)
+                    continue
+                placed[(game, song)] = sound_id
+            sound_id = placed[(game, song)]
+            dst = LEVEL_MUSIC_OFFSET + 16 * level
+            rom[dst:dst + 16] = _build_level_music_table([(sound_id, sound_id)])
+            _write_song_title(rom, level, om.SONG_NAMES[game].get(song, "Song %d" % song),
+                              "Oracle of " + game.capitalize())
+        return bytes(rom)
+
+    @staticmethod
+    def apply_ladx_music(caller, rom: bytes, params_filename: str) -> bytes:
+        """Link's Awakening Music option: translate the songs the seed chose
+        from the player's own Link's Awakening DX ROM (ladx_music.py) and
+        give them to the levels. Without a usable ROM nothing is changed."""
+        import json
+        import logging
+        from . import ladx_music as lm
+        log = logging.getLogger("WL3")
+        raw = caller.get_file(params_filename)
+        if not raw:
+            return rom
+        params = json.loads(raw.decode("utf-8"))
+        if not params.get("enabled"):
+            return rom
+        opts = get_settings().wl3_options
+        path = opts.get("ladx_rom_file", "") if isinstance(opts, dict) else getattr(opts, "ladx_rom_file", "")
+        path = str(path or "")
+        if not path or not os.path.isfile(path):
+            log.warning("Link's Awakening Music: no Link's Awakening DX ROM set (host.yaml, "
+                        "wl3_options: ladx_rom_file). The levels keep their music.")
+            return rom
+        with open(path, "rb") as f:
+            ladx = f.read()
+        if not lm.is_ladx(ladx):
+            log.warning("Link's Awakening Music: %s is not Link's Awakening DX. "
+                        "The levels keep their music.", path)
+            return rom
+        rom = bytearray(rom)
+        placed: dict = {}              # Link's Awakening song -> WL3 sound id
+        for level, song in params.get("levels", []):
+            if song not in placed:
+                try:
+                    sound_id = _place_converted_song(
+                        rom, lambda addr, song=song: lm.convert_song(
+                            ladx, song, addr, lambda wave: _alloc_waveform(rom, wave)))
+                except ValueError as e:
+                    log.warning("Link's Awakening Music: song %d not translated (%s).", song, e)
+                    continue
+                if sound_id is None:
+                    log.warning("Link's Awakening Music: no room left for song %d.", song)
+                    continue
+                placed[song] = sound_id
+            sound_id = placed[song]
+            dst = LEVEL_MUSIC_OFFSET + 16 * level
+            rom[dst:dst + 16] = _build_level_music_table([(sound_id, sound_id)])
+            _write_song_title(rom, level, lm.SONG_NAMES.get(song, "Song %d" % song), "Link's Awakening")
         return bytes(rom)
 
     @staticmethod
@@ -1118,6 +1490,70 @@ def _build_side_transition_table(world: "WL3World") -> bytes:
     if len(payload) > 1400:
         raise ValueError(f"SideTransitionTable overflow: {len(payload)}b > 1400b")
     return payload
+
+
+def plan_music(world: "WL3World") -> dict:
+    """The seed's choice of other games' songs for the levels.
+    -> {"wl2" / "crystal" / "oracle" / "ladx": what the patch step of that
+    name reads}. With more than one game's option on, the 25 levels are dealt
+    out between the games in turn (as evenly as 25 divides), so every level
+    belongs to one game and each patch step only touches its own levels."""
+    on = [game for game, option in (("wl2", "wario_land_2_music"), ("crystal", "pokemon_crystal_music"),
+                                    ("ages", "oracle_of_ages_music"), ("seasons", "oracle_of_seasons_music"),
+                                    ("ladx", "links_awakening_music"))
+          if bool(getattr(world.options, option, 0))]
+    owner: dict = {}                   # level -> game
+    if on:
+        order = list(on)
+        world.random.shuffle(order)
+        levels = list(range(25))
+        if len(on) > 1:
+            world.random.shuffle(levels)
+        for i, level in enumerate(levels):
+            owner[level] = order[i % len(order)]
+
+    def levels_of(*games):
+        return [level for level in range(25) if owner.get(level) in games]
+
+    # Wario Land II Music: one of WL2's looping songs (the same by day and
+    # night), no song twice while they last.
+    wl2_levels = []
+    if "wl2" in on:
+        looping = [i for i, s in enumerate(WL2_SONGS) if s[3]]
+        world.random.shuffle(looping)
+        wl2_levels = [[level, looping[n % len(looping)], looping[n % len(looping)]]
+                      for n, level in enumerate(levels_of("wl2"))]
+    # Pokemon Crystal Music: a random Crystal song each. Alone, the first
+    # level gets Goldenrod City.
+    crystal_levels = []
+    if "crystal" in on:
+        from .crystal_music import GOLDENROD_CITY, NUM_SONGS
+        songs = [s for s in range(1, NUM_SONGS) if s != GOLDENROD_CITY]
+        world.random.shuffle(songs)
+        if len(on) == 1:
+            songs.insert(0, GOLDENROD_CITY)
+        crystal_levels = [[level, songs[n]] for n, level in enumerate(levels_of("crystal"))]
+    # Oracle of Ages / Seasons Music: a random looping song of the level's game.
+    oracle_levels = []
+    if "ages" in on or "seasons" in on:
+        from .oracle_music import LEVEL_SONGS
+        for game in ("ages", "seasons"):
+            songs = list(LEVEL_SONGS[game])
+            world.random.shuffle(songs)
+            oracle_levels += [[level, game, songs[n % len(songs)]]
+                              for n, level in enumerate(levels_of(game))]
+        oracle_levels.sort()
+    # Link's Awakening Music: a random looping song each, no song twice.
+    ladx_levels = []
+    if "ladx" in on:
+        from .ladx_music import LEVEL_SONGS as LADX_LEVEL_SONGS
+        songs = list(LADX_LEVEL_SONGS)
+        world.random.shuffle(songs)
+        ladx_levels = [[level, songs[n % len(songs)]] for n, level in enumerate(levels_of("ladx"))]
+    return {"wl2": {"enabled": bool(wl2_levels), "levels": wl2_levels},
+            "crystal": {"enabled": bool(crystal_levels), "levels": crystal_levels},
+            "oracle": {"enabled": bool(oracle_levels), "levels": oracle_levels},
+            "ladx": {"enabled": bool(ladx_levels), "levels": ladx_levels}}
 
 
 def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
@@ -2231,6 +2667,13 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
     }
     patch.write_file("enemizer_params.json",
                      _json.dumps(enemizer_params).encode("utf-8"))
+    # The levels' music from other games (plan_music, made in generate_basic).
+    # The patch steps (apply_wl2_music, apply_crystal_music, apply_oracle_music,
+    # apply_ladx_music)
+    # apply it for the games the player has a ROM set for.
+    plan = getattr(world, "music_plan", None) or plan_music(world)
+    for name in ("wl2", "crystal", "oracle", "ladx"):
+        patch.write_file(name + "_music.json", _json.dumps(plan[name]).encode("utf-8"))
     # The seed's logic settings, for the offline debug tool's Logic page.
     patch.write_file("logic.json", _json.dumps(world.logic_settings()).encode("utf-8"))
 
