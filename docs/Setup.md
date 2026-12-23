@@ -40,7 +40,7 @@ When playing on a hosted room, the room page will have a **Download Patch File**
 
 ### Step 2 — Patch your ROM
 
-Double-click the `.apwl3` file. The first time setting this up, a prompt will come up asking for your EmuHawk Exectuable. Double-click on your EmuHawk.exe, located in your Bizhawk 2.11 folder (the Bizhawk 2.11 release is linked in the "Requirements" section above). Once you've done this, the patched seed in Bizhawk, the lua script and the Bizhawk Client should all open. After this initial setup, this will happen automatically after double clicking on the `.apwl3` patch.
+Double-click the `.apwl3` file. If it is not already associated with Archipelago, then choose to open the file with that. The first time setting this up, a prompt will come up asking for your EmuHawk Exectuable. Double-click on your EmuHawk.exe, located in your Bizhawk 2.11 folder (the Bizhawk 2.11 release is linked in the "Requirements" section above). Once you've done this, the patched seed in Bizhawk, the lua script and the Bizhawk Client should all open. After this initial setup, this will happen automatically after double clicking on the `.apwl3` patch.
 
 ### Step 3 — Connect in the BizHawk Client
 
