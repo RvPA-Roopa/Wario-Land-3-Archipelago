@@ -8,6 +8,7 @@ Output: a .apwl3 patch file — double-click it in the BizHawk client to auto-pa
 import base64
 import os
 from typing import Any, ClassVar, Dict, List
+from itertools import chain
 
 import settings as ap_settings
 from BaseClasses import Item, ItemClassification, Location, Tutorial
@@ -358,6 +359,29 @@ class WL3World(World):
         "Flippers":  {"Progressive Flippers"},
         "Overalls":  {"Progressive Overalls"},
         "Music Box": {"Red Music Box", "Blue Music Box", "Yellow Music Box", "Green Music Box", "Gold Music Box"},
+        "Music Boxes": {"Red Music Box", "Blue Music Box", "Yellow Music Box", "Green Music Box", "Gold Music Box"},
+        "Abilities": {"Progressive Overalls", "Progressive Grab", "Progressive Flippers", "High Jump Boots", "Spiked Helmet", "Garlic"},
+        "Transformations": {"Zombie Form", "Progressive Vampire", "Puffy Form", "Flat Form", "Invisible Form", "Fat Form", "Ice Skatin' Form", "Bouncy Form", "Yarn Form", "Snowman Form", "Fire Form", "Roll Form"},
+        "Chest Keys": {name for name in chain(KEY_ITEM_TABLE.keys(), KEYRING_ITEM_TABLE.keys())},
+        "Chest Keyrings": {name for name in KEYRING_ITEM_TABLE.keys()},
+        "Door Keys": {name for name in ROOM_KEY_ITEMS.keys()},
+        #"Door Keyrings": {name for name in ROOM_KEYRING_ITEMS.keys()},
+        "Crayons": {"Red Crayon", "Brown Crayon", "Yellow Crayon", "Green Crayon", "Cyan Crayon", "Blue Crayon", "Pink Crayon"},
+        "Keys": {name for name in chain(KEY_ITEM_TABLE.keys(), KEYRING_ITEM_TABLE.keys(), ROOM_KEY_ITEMS.keys())},
+        "Keyrings": {name for name in KEYRING_ITEM_TABLE.keys()}, # When Door Keyrings are added, chain this with them
+    }
+    location_name_groups = {
+        "Chests": {name for name in LOCATION_TABLE.keys()},
+        "Keys": {name for name in KEY_LOCATION_TABLE.keys()},
+        "Coins": {name for name in COIN_LOCATION_TABLE.keys()},
+        "Music Coins": {name for name in COIN_LOCATION_TABLE.keys()},
+        "Big Coins": {name for name in COIN_LOCATION_TABLE.keys()},
+        "Bosses": {name for name in BOSS_DEFEAT_LOCATION_TABLE.keys()},
+        "Boss Defeats": {name for name in BOSS_DEFEAT_LOCATION_TABLE.keys()},
+        "Shop slots" : {name for name in SHOP_LOCATION_TABLE.keys()},
+        "Coin Blocks": {name for name in COIN_BLOCK_LOCATION_TABLE.keys()},
+        "Colored Coin Blocks": {name for name in COIN_BLOCK_LOCATION_TABLE.keys()},
+        "Door Signs": {name for name in DOOR_SIGN_LOCATION_TABLE.keys()},
     }
 
     # ------------------------------------------------------------------
