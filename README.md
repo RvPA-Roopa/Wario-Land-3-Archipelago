@@ -1,13 +1,12 @@
 # Wario Land 3 Archipelago
 
-> **AI Disclaimer**
-> A significant portion of this project was built with the assistance of Claude Code. I want to be fully transparent about this — as it was also a personal learning project for me. I have no issue with anyone choosing not to use this because of AI involvement, and I appreciate any and all feedback with this project!
+> **AI Disclaimer**<br>
+> A non insignificant portion of this project was built with the assistance of Claude Code. I want to be fully transparent about this — as it was also a personal learning project for me. I have no issue with anyone choosing not to use this because of AI involvement, and I appreciate any and all feedback with this project!
 
 ---
-
-> HUGE SHOUTOUTS to snackerfork for the awesome AP logo and keyring sprite, @lizzietwoshoes for separating chest/key logic (and logic help in general), and ivory for helping with logic too!
-
----
+> **Shoutouts**<br>
+> @lizzietwoshoes for completely taking on all of the logic, as well as contributing to many other parts of the project as well! <br>
+> Snackerfork for the awesome AP Logo and amazing keyring sprite!
 
 ## What is this?
 
