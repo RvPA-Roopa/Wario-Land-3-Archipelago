@@ -60,34 +60,34 @@ BANKS = {0x1b: (0x4077, 48), 0x1e: (0x407f, 64)}
 # the songs' names (the labels of the LADX disassembly, spelled out), by the
 # number the game asks for them with
 SONG_NAMES = {
-    0x01: "Title Screen", 0x02: "Trendy Game", 0x03: "Game Over", 0x04: "Mabe Village",
-    0x05: "Overworld", 0x06: "Tal Tal Heights", 0x07: "Shop", 0x08: "Raft Ride",
-    0x09: "Mysterious Forest", 0x0a: "House", 0x0b: "Animal Village", 0x0c: "Fairy Fountain",
+    0x01: "Title", 0x02: "Trendy Game", 0x03: "Game Over", 0x04: "Mabe Village",
+    0x05: "Overworld", 0x06: "Tal Tal Mountain Range", 0x07: "Shop", 0x08: "Raft Ride",
+    0x09: "Mysterious Forest", 0x0a: "House", 0x0b: "Animal Village", 0x0c: "Great Fairy Fountain",
     0x0d: "Title Screen No Intro", 0x0e: "Bowwow Kidnapped", 0x0f: "Sword Get", 0x10: "Item Get",
-    0x11: "File Select", 0x12: "Egg Maze", 0x13: "Kanalet Castle", 0x14: "Tail Cave",
-    0x15: "Bottle Grotto", 0x16: "Key Cavern", 0x17: "Angler's Tunnel", 0x18: "After Boss",
-    0x19: "Boss", 0x1a: "Title Cutscene", 0x1b: "Instrument Get", 0x1c: "Wake Up",
-    0x1d: "Overworld Swordless", 0x1e: "Dream Shrine Sleep", 0x1f: "Southern Shrine",
-    0x20: "Full Moon Cello", 0x21: "Underground", 0x22: "Owl", 0x23: "Final Boss",
-    0x24: "Dream Shrine Bed", 0x25: "Heart Container", 0x26: "Cave", 0x27: "Powerup Get",
+    0x11: "Player Select", 0x12: "Wind Fish's Egg", 0x13: "Kanalet Castle", 0x14: "Level 1 - Tail Cave",
+    0x15: "Level 2 - Bottle Grotto", 0x16: "Level 3 - Key Cavern", 0x17: "Angler's Tunnel", 0x18: "After Boss",
+    0x19: "Boss Battle", 0x1a: "Intro", 0x1b: "Instrument Get", 0x1c: "Marin's House",
+    0x1d: "Koholint Island", 0x1e: "Dream Shrine Sleep", 0x1f: "Southern Shrine",
+    0x20: "Full Moon Cello", 0x21: "Underground", 0x22: "The Owl", 0x23: "Final Boss",
+    0x24: "Dream Shrine Bed", 0x25: "Boss Defeated", 0x26: "Cave", 0x27: "Piece Of Power ~ Guardian Acorn",
     0x28: "Conch Horn", 0x29: "Sea Lily's Bell", 0x2a: "Surf Harp", 0x2b: "Wind Marimba",
     0x2c: "Coral Triangle", 0x2d: "Organ of Evening Calm", 0x2e: "Thunder Drum",
     0x2f: "Marin Sings", 0x30: "Manbo's Mambo",
-    0x31: "Overworld Intro", 0x32: "Mr. Write's House", 0x33: "Ulrira", 0x34: "Tarin and the Bees",
+    0x31: "Overworld Intro", 0x32: "Mr Write's House", 0x33: "Telephone Booth", 0x34: "Tarin and the Bees",
     0x35: "Mamu's Frog Song", 0x36: "Monkeys Build a Bridge", 0x37: "Christine's House",
-    0x38: "Totaka's Song", 0x39: "Turtle Rock Entrance", 0x3a: "Fisherman Under Bridge",
-    0x3b: "Item Get 2", 0x3c: "File Select Totaka", 0x3d: "Ending", 0x3e: "Moblin Hideout",
-    0x3f: "Island Disappears", 0x40: "Richard's House",
+    0x38: "Totaka's Song", 0x39: "Turtle Rock Entrance", 0x3a: "Fishing Under The Bridge",
+    0x3b: "Item Get 2", 0x3c: "Player Select MOYSE (German)", 0x3d: "Ending", 0x3e: "BowWow Dognapped",
+    0x3f: "Island Disappears", 0x40: "Richard's Villa",
     0x41: "Egg Ballad", 0x42: "Egg Ballad Bell", 0x43: "Egg Ballad Harp",
     0x44: "Egg Ballad Marimba", 0x45: "Egg Ballad Triangle", 0x46: "Egg Ballad Organ",
-    0x47: "Egg Ballad All", 0x48: "Ghost House", 0x49: "Powerup Active", 0x4a: "Learn Ballad",
-    0x4b: "Catfish's Maw", 0x4c: "Open Angler's Tunnel", 0x4d: "Marin on the Beach",
-    0x4e: "Marin Beach Talk", 0x4f: "Marin Unused", 0x50: "Miniboss", 0x51: "Kanalet Castle 2",
-    0x52: "Tail Cave 2", 0x53: "Dream Shrine Dream", 0x54: "Eagle Boss Transition",
-    0x55: "Rooster Revival", 0x56: "L2 Sword", 0x57: "Henhouse", 0x58: "Face Shrine",
-    0x59: "Wind Fish", 0x5a: "Turtle Rock", 0x5b: "Eagle's Tower", 0x5c: "Eagle Boss",
-    0x5d: "Final Boss Intro", 0x5e: "Boss Defeat", 0x5f: "Final Boss Defeat",
-    0x60: "File Select Zelda", 0x61: "Color Dungeon",
+    0x47: "Egg Ballad All", 0x48: "House By The Bay", 0x49: "Powerup Active", 0x4a: "Link And Marin's Ballad Of The Wind Fish",
+    0x4b: "Level 5 - Catfish's Maw", 0x4c: "Open Angler's Tunnel", 0x4d: "Marin's Beach",
+    0x4e: "On The Beach With Marin", 0x4f: "Marin Unused", 0x50: "Mini Boss Battle", 0x51: "Kanalet Castle 2",
+    0x52: "Tail Cave 2", 0x53: "Dream Shrine", 0x54: "Eagle Boss Transition",
+    0x55: "Rooster Revival", 0x56: "L2 Sword", 0x57: "Henhouse", 0x58: "Level 6 - Face Shrine",
+    0x59: "Wind Fish", 0x5a: "Level 8 - Turtle Rock", 0x5b: "Level 7 - Eagle's Tower", 0x5c: "Boss Intro",
+    0x5d: "Final Boss Intro", 0x5e: "Boss' Warning", 0x5f: "Final Boss Defeat",
+    0x60: "Player Select ZELDA", 0x61: "Color Dungeon",
 }
 # the songs that loop and have at least two channels: the ones a level can get
 # (level_songs() works the list out from a ROM)
@@ -105,6 +105,8 @@ VIBRATO_DELAY = 24
 SEMITONE_DOWN_12 = 0xf4         # the wave channel sounds an octave below the squares
 MAX_FRAMES = 60 * 60 * 12       # a song that has not looped by then is given up
 DIVE_STEP = 100                 # $97: the pitch register drops this much a frame
+CMD_PAN, CMD_PITCH_OFFSET, CMD_PITCH_OFFSET_MULT = 0xc0, 0xc1, 0xc2      # WL3 commands only these songs use
+PAN_LEFT, PAN_RIGHT = 0x00, 0x60    # CMD_PAN's value ($40: both sides)
 NOISE_HAT = 0xff                # the noise channel's note that is two noises in a row
 
 
@@ -114,6 +116,16 @@ def _offset(bank: int, addr: int) -> int:
 
 def _word(rom: bytes, at: int) -> int:
     return rom[at] | rom[at + 1] << 8
+
+
+class Game:
+    """What differs between the games that use this driver."""
+
+    def __init__(self, banks, place, alt_speed=False, hat=0xff):
+        self.banks = banks              # bank -> (address of its song table, songs in it)
+        self.place = place              # song number -> (bank, index in the table, from 1)
+        self.alt_speed = alt_speed      # the song header has a second speed table (skipped)
+        self.hat = hat                  # the noise channel's note that is two noises in a row
 
 
 def song_place(song: int):
@@ -145,6 +157,9 @@ def _find(rom: bytes, bank: int, pattern) -> int:
 _TABLES: dict = {}
 
 
+LADX = Game(BANKS, song_place, hat=NOISE_HAT)
+
+
 def tables(rom: bytes, bank: int):
     """-> (pitch table, noise table, struck-again envelopes) addresses in
     the bank, found by the driver's code that reads them."""
@@ -152,7 +167,7 @@ def tables(rom: bytes, bank: int):
     if key not in _TABLES:
         _TABLES.clear()
         pitch = _find(rom, bank, [0x26, 0xff, 0x09, 0x44, 0x4d, 0x21])        # ... ld hl, table
-        noise = _find(rom, bank, [0x11, 0x46, 0xd3, 0x21])                    # ld de, $d346 / ld hl, table
+        noise = _find(rom, bank, [0x11, 0x46, None, 0x21])                    # ld de, $xx46 / ld hl, table
         struck = _find(rom, bank, [0x05, 0x48, 0x06, 0x00, 0x21])             # dec b / ld c,b / ld b,0 / ld hl
         _TABLES[key] = (pitch, noise, struck)
     return _TABLES[key]
@@ -194,15 +209,15 @@ class _Chan:
         self.done = False
 
 
-def play(rom: bytes, song: int):
+def play(rom: bytes, song: int, game: Game = LADX):
     """Play the song as the driver does. -> (channels 1-4 as _Chan or None,
     ended): ended is the frame the song stopped at, None when it loops.
     Events: (frame, 'note', pitch table offset, d6, d7, d8, dive, wave flags)
             (frame, 'struck', envelope byte)      squares: struck again
             (frame, 'rest')
             (frame, 'noise', 5 bytes of the noise row) / (frame, 'hat')"""
-    bank, index = song_place(song)
-    table, count = BANKS[bank]
+    bank, index = game.place(song)
+    table, count = game.banks[bank]
     if index > count:
         raise ValueError("song $%02x does not exist" % song)
     pitch_at, noise_at, struck_at = tables(rom, bank)
@@ -215,9 +230,10 @@ def play(rom: bytes, song: int):
     head = at(_word(rom, _offset(bank, table) + 2 * (index - 1)))
     transpose = rom[head]
     speed = _word(rom, head + 1)
+    lists = head + (5 if game.alt_speed else 3)
     chans = []
     for n in range(1, 5):
-        lp = _word(rom, head + 3 + 2 * (n - 1))
+        lp = _word(rom, lists + 2 * (n - 1))
         c = _Chan(n, lp)
         if lp >> 8:
             c.ptr = _word(rom, at(lp))
@@ -307,7 +323,7 @@ def play(rom: bytes, song: int):
                     c.ptr += 1
                     if not c.done:
                         if c.n == 4:
-                            if b == NOISE_HAT:
+                            if b == game.hat:
                                 c.events.append((frame, 'hat'))
                             else:
                                 row = bytes(rom[at(noise_at + b):at(noise_at + b) + 5])
@@ -356,8 +372,9 @@ def _volume_at(env: int, frames: int) -> int:
 class _Writer:
     """Writes one WL3 channel."""
 
-    def __init__(self, number: int):
+    def __init__(self, number: int, pan=None):
         self.n = number
+        self.pan = pan                  # PAN_LEFT / PAN_RIGHT, or None: both sides
         self.out = bytearray()
         self.state = {}
         self.loop_at = None
@@ -374,6 +391,8 @@ class _Writer:
         """The settings that never change; written at the start and again at the loop."""
         self.state = {}
         self.out += bytes([_w.CMD_VOLUME, _w.CHANNEL_VOLUME])
+        if self.pan is not None:
+            self.out += bytes([CMD_PAN, self.pan])
         if self.n == 3:
             self.out += bytes([_w.CMD_WAVE, _w.INSTRUMENT_WAVE, 0xbd, SEMITONE_DOWN_12])
         elif self.n == 4:
@@ -385,11 +404,18 @@ class _Writer:
             self.out += bytes([_w.CMD_WAVE, _w.INSTRUMENT_PULSE1 if self.n == 1 else _w.INSTRUMENT_PULSE2])
         self._sub('release', _w.SUB_RELEASE, RELEASE_NONE)
         self.out += bytes([0xc3, VIBRATO_SPEED, _w.CMD_VIBRATO_OFF, 0])
+        self.state['speed'] = VIBRATO_SPEED
 
-    def vibrato(self, amplitude: int):
+    def vibrato(self, amplitude: int, delay: int = VIBRATO_DELAY, speed: int = VIBRATO_SPEED):
         if amplitude:
-            self._set('delay', VIBRATO_DELAY, [0xc4, VIBRATO_DELAY])
+            self._set('speed', speed, [0xc3, speed])
+            self._set('delay', delay, [0xc4, delay])
         self._set('amplitude', amplitude, [0xc5, amplitude])
+
+    def fine(self, steps: int):
+        """Above the key by `steps` 64ths of a semitone (0-63)."""
+        self._set('fine by', 1, [CMD_PITCH_OFFSET_MULT, 1])
+        self._set('fine', steps, [CMD_PITCH_OFFSET, 0x40 + steps])
 
     def envelope(self, env: int):
         """The hardware envelope byte's pace -> attack / decay / sustain."""
@@ -522,15 +548,13 @@ def _pieces(rom: bytes, bank: int, chan: _Chan, end_frame: int):
     return out
 
 
-def convert_song(rom: bytes, song: int, base_addr: int, alloc_wave):
+def convert_song(rom: bytes, song: int, base_addr: int, alloc_wave, game: Game = LADX):
     """-> (bytes to put at base_addr, header offset, channel count, loops) in
     WL3's song format. alloc_wave(16 bytes) -> the WL3 timbre of a waveform
     slot holding them, or None when there is no slot left."""
-    bank, _ = song_place(song)
-    chans, ended = play(rom, song)
-    blob = bytearray()
-    starts = []
-    loops = False
+    bank, _ = game.place(song)
+    chans, ended = play(rom, song, game)
+    tracks = []
     for chan in chans:
         if chan is None or not any(ev[1] in ('note', 'noise', 'hat') for ev in chan.events):
             continue
@@ -539,12 +563,61 @@ def convert_song(rom: bytes, song: int, base_addr: int, alloc_wave):
         else:
             loop_frame = loop_event = None
             end_frame = ended if ended is not None else chan.events[-1][0]
-        w = _Writer(chan.n)
+        tracks.append((chan.n, _pieces(rom, bank, chan, end_frame), loop_frame, loop_event, end_frame))
+    return write_song(tracks, song, base_addr, alloc_wave)
+
+
+WL3_PITCH_START = bytes([0x2c, 0x00, 0x70, 0x9d, 0x00, 0x6a, 0x07, 0x01, 0x64])
+WL3_PITCH_KEYS = 0x78
+
+
+def wl3_pitch_table(wl3_rom: bytes):
+    """WL3's own pitch table, found in a WL3 ROM: for each key from KEY_C0,
+    (pitch register, what a whole semitone above adds). None if not found."""
+    at = bytes(wl3_rom).find(WL3_PITCH_START)
+    if at < 0:
+        return None
+    return [(wl3_rom[at + 3 * i] | wl3_rom[at + 3 * i + 1] << 8, wl3_rom[at + 3 * i + 2])
+            for i in range(WL3_PITCH_KEYS)]
+
+
+def _exact(table, register: int):
+    """-> (WL3 key, fine steps) that make WL3 write this pitch register, or
+    None. WL3 writes key's register + ceil(add * steps / 64)."""
+    for i in range(len(table) - 1, -1, -1):
+        base, add = table[i]
+        if base > register:
+            continue
+        if base == register:
+            return _w.KEY_C0 + i, 0
+        # low keys are more than 64 registers apart: there, the nearest step
+        return _w.KEY_C0 + i, min(63, (register - base) * 64 // add) if add else 0
+    return None
+
+
+def write_song(tracks, song: int, base_addr: int, alloc_wave, pans=None, pitch_table=None):
+    """The channels as pieces of sound -> a WL3 song (what convert_song gives).
+    tracks: [(channel 1-4, one list of pieces per event, loop start frame,
+    the event the loop starts at, end frame)]; the loop values are None for a
+    channel that ends. A piece is (frame, frames, sound); sound is None
+    (silence) or a dict:
+      squares  key, env (hardware envelope byte), duty, vib
+      wave     key, wave (16 bytes), velocity, vib
+      noise    noise (hardware setting), env, length (frames, or None)
+    and, with vib, optionally vib_delay and vib_speed; squares and wave
+    also reg, the exact pitch register wanted: with pitch_table (see
+    wl3_pitch_table) the note is tuned to it, where a WL3 key alone would be
+    a register step or two off. pans: {channel: PAN_LEFT / PAN_RIGHT}."""
+    blob = bytearray()
+    starts = []
+    loops = False
+    for number, piece_lists, loop_frame, loop_event, end_frame in tracks:
+        w = _Writer(number, (pans or {}).get(number))
         w.setup()
         if not starts:
             w.out += bytes([_w.CMD_TEMPO, _w.WL3_TICK])
         now = 0                                        # the frame the WL3 channel has reached
-        for i, pieces in enumerate(_pieces(rom, bank, chan, end_frame)):
+        for i, pieces in enumerate(piece_lists):
             if i == loop_event:
                 w.wait(loop_frame - now)
                 now = max(now, loop_frame)
@@ -579,21 +652,31 @@ def convert_song(rom: bytes, song: int, base_addr: int, alloc_wave):
                     timbre = alloc_wave(sound['wave'])
                     if timbre is None:
                         raise ValueError("no waveform slot left")
-                    key = sound['key']
+                    key, fine = sound['key'], None
+                    if pitch_table and 'reg' in sound:
+                        key, fine = _exact(pitch_table, sound['reg']) or (key, 0)
                     if not _w.KEY_C0 <= key < 0x80:
                         continue
                     w.timbre(timbre)
-                    w.vibrato(sound['vib'])
+                    if fine is not None:
+                        w.fine(fine)
+                    w.vibrato(sound['vib'], sound.get('vib_delay', VIBRATO_DELAY),
+                              sound.get('vib_speed', VIBRATO_SPEED))
                     w.play(key, sound['velocity'], frames)
                     now += frames
                 else:
-                    key = sound['key']
+                    key, fine = sound['key'], None
+                    if pitch_table and 'reg' in sound:
+                        key, fine = _exact(pitch_table, sound['reg']) or (key, 0)
                     if not _w.KEY_C0 <= key < 0x80:
                         continue
                     env = sound['env']
-                    w.timbre((0 if chan.n == 1 else 8) | (sound['duty'] & 3))
+                    w.timbre((0 if number == 1 else 8) | (sound['duty'] & 3))
                     w.envelope(env)
-                    w.vibrato(sound['vib'])
+                    if fine is not None:
+                        w.fine(fine)
+                    w.vibrato(sound['vib'], sound.get('vib_delay', VIBRATO_DELAY),
+                              sound.get('vib_speed', VIBRATO_SPEED))
                     w.play(key, 31 if env & 8 and env & 7 else 2 * (env >> 4) + 1, frames)
                     now += frames
         w.wait(end_frame - now)
@@ -619,12 +702,12 @@ def convert_song(rom: bytes, song: int, base_addr: int, alloc_wave):
     return bytes(blob), header_at, len(starts), loops
 
 
-def level_songs(rom: bytes):
+def level_songs(rom: bytes, songs=None, game: Game = LADX):
     """The songs a level can get: they translate, loop, and have two channels or more."""
     out = []
-    for song in sorted(SONG_NAMES):
+    for song in sorted(SONG_NAMES if songs is None else songs):
         try:
-            _, _, channels, loops = convert_song(rom, song, 0x4000, lambda wave: 0x1c)
+            _, _, channels, loops = convert_song(rom, song, 0x4000, lambda wave: 0x1c, game)
         except ValueError:
             continue
         if loops and channels >= 2:

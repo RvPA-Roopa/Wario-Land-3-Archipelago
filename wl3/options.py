@@ -250,6 +250,27 @@ class LinksAwakeningMusic(Toggle):
     default = 0
 
 
+class SuperMarioLand2Music(Toggle):
+    """EXPERIMENTAL. Every level plays a random song from Super Mario Land 2:
+    6 Golden Coins, translated from your own Super Mario Land 2 ROM when the
+    game is patched: set its path in host.yaml (wl3_options: sml2_rom_file).
+    Without the ROM the levels keep their music. With another game's music
+    option also on, the levels are shared out between the games."""
+    display_name = "Super Mario Land 2 Music"
+    default = 0
+
+
+class WarioLand1Music(Toggle):
+    """EXPERIMENTAL. Every level plays a random song from Wario Land: Super
+    Mario Land 3 (the first Wario Land), translated from your own Wario Land
+    ROM when the game is patched: set its path in host.yaml (wl3_options:
+    wl1_rom_file). Without the ROM the levels keep their music. With another
+    game's music option also on, the levels are shared out between the
+    games."""
+    display_name = "Wario Land 1 Music"
+    default = 0
+
+
 class EnemyPaletteShuffle(Toggle):
     """Randomize enemy sprite palettes."""
     display_name = "Enemy Palette Shuffle"
@@ -672,6 +693,8 @@ class WL3Options(PerGameCommonOptions):
     oracle_of_ages_music:         OracleOfAgesMusic
     oracle_of_seasons_music:      OracleOfSeasonsMusic
     links_awakening_music:        LinksAwakeningMusic
+    super_mario_land_2_music:     SuperMarioLand2Music
+    wario_land_1_music:           WarioLand1Music
     rudy_hit_points:              RudyHitPoints
     door_shuffle:                 DoorShuffle
     # QoL

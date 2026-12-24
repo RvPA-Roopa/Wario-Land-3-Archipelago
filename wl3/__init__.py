@@ -55,7 +55,9 @@ from .options import (WL3Options, KeyShuffle, CombinedItems, BossDefeats,
                       MapTracking,
                       TrapFill, TrapWeights, LocalFillPercent,
                       MusicShuffle, WarioLand2Music, PokemonCrystalMusic, OracleOfAgesMusic,
-                      OracleOfSeasonsMusic, LinksAwakeningMusic, EnemyPaletteShuffle, LevelBGPaletteShuffle,
+                      OracleOfSeasonsMusic, LinksAwakeningMusic, SuperMarioLand2Music,
+                      WarioLand1Music,
+                      EnemyPaletteShuffle, LevelBGPaletteShuffle,
                       OverworldBGPaletteShuffle,
                       WarioPaletteShuffle, WarioColors,
                       DifficultyOptions, MinorGlitches,
@@ -136,7 +138,8 @@ class WL3WebWorld(WebWorld):
                                        RudyHitPoints]),
         OptionGroup("Cosmetics", [MusicShuffle, WarioLand2Music, PokemonCrystalMusic,
                                   OracleOfAgesMusic, OracleOfSeasonsMusic,
-                                  LinksAwakeningMusic,
+                                  LinksAwakeningMusic, SuperMarioLand2Music,
+                                  WarioLand1Music,
                                   OverworldBGPaletteShuffle,
                                   LevelBGPaletteShuffle, EnemyPaletteShuffle,
                                   WarioPaletteShuffle, WarioColors]),
@@ -194,11 +197,27 @@ class WL3Settings(ap_settings.Group):
         description = "Link's Awakening DX ROM File (optional)"
         md5s = []
 
+    class Sml2RomFile(ap_settings.UserFilePath):
+        """Optional: your Super Mario Land 2: 6 Golden Coins ROM, for the
+        Super Mario Land 2 Music option. Empty: that option does nothing."""
+        required = False
+        description = "Super Mario Land 2 ROM File (optional)"
+        md5s = []
+
+    class Wl1RomFile(ap_settings.UserFilePath):
+        """Optional: your Wario Land: Super Mario Land 3 ROM, for the Wario
+        Land 1 Music option. Empty: that option does nothing."""
+        required = False
+        description = "Wario Land: Super Mario Land 3 ROM File (optional)"
+        md5s = []
+
     wl2_rom_file: WL2RomFile | str = ""
     crystal_rom_file: CrystalRomFile | str = ""
     oracle_ages_rom_file: OracleAgesRomFile | str = ""
     oracle_seasons_rom_file: OracleSeasonsRomFile | str = ""
     ladx_rom_file: LadxRomFile | str = ""
+    sml2_rom_file: Sml2RomFile | str = ""
+    wl1_rom_file: Wl1RomFile | str = ""
     ut_pack_path: UTPackPath | str = UTPackPath()
     # (.apwl3 files are opened by the standard BizHawk client, through
     # WL3Client.patch_suffix: it patches, starts EmuHawk and connects to the

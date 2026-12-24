@@ -414,8 +414,9 @@ WAVE_SAMPLES_EXT_OFFSET          = 0x033B48   # WaveSamplesExt: the wave channel
                                               # $1c-$25 Pokemon Crystal's, $26-$3f handed out as needed
 WAVEFORM_FIRST_FREE      = 0x26
 WAVEFORM_LAST            = 0x3f
-# banks the build keeps empty ($ff) for translated songs (audio.asm, ConvertedMusic1-8)
-CONVERTED_MUSIC_BANKS    = (0x5a, 0x5b, 0x5c, 0x59, 0x4a, 0x4b, 0x4c, 0x4d)
+# banks the build keeps empty ($ff) for translated songs (audio.asm, ConvertedMusic1-15)
+CONVERTED_MUSIC_BANKS    = (0x5a, 0x5b, 0x5c, 0x59, 0x4a, 0x4b, 0x4c, 0x4d,
+                            0x1b, 0x1c, 0x1d, 0x1e, 0x1f, 0x66, 0x67)
 CONVERTED_FIRST_MUSIC_ID = 0x6a               # the unused sound headers after Wario Land II's
 CONVERTED_LAST_MUSIC_ID  = 0x100
 
@@ -435,24 +436,83 @@ def _place_converted_song(rom: bytearray, convert):
             break
     if sound_id is None:
         return None
+    # Wario Land II Music's three banks too, unless its step filled them
+    # (told by its first sound header, a filler header until then)
+    banks = CONVERTED_MUSIC_BANKS
+    entry = SOUND_HEADERS_OFFSET + 8 * (WL2_FIRST_MUSIC_ID - 1)
+    if bytes(rom[entry:entry + 8]) == first:
+        banks = banks + tuple(WL3_IMPORT_BANK + i for i in range(len(WL2_MUSIC_BANKS)))
     bank_index, used = 0, 0
-    for i, bank in enumerate(CONVERTED_MUSIC_BANKS):
+    for i, bank in enumerate(banks):
         data = bytes(rom[bank * 0x4000:(bank + 1) * 0x4000]).rstrip(b"\xff")
         if data:
             bank_index, used = i, len(data)
     size = len(convert(0x4000)[0])        # the size does not depend on the address
     if used + size > 0x4000:
         bank_index, used = bank_index + 1, 0
-    if bank_index >= len(CONVERTED_MUSIC_BANKS):
+    if bank_index >= len(banks):
         return None
     blob, header_at, channels, _loops = convert(0x4000 + used)
-    dst = CONVERTED_MUSIC_BANKS[bank_index] * 0x4000 + used
+    dst = banks[bank_index] * 0x4000 + used
     rom[dst:dst + len(blob)] = blob
     addr = 0x4000 + used + header_at
     entry = SOUND_HEADERS_OFFSET + 8 * (sound_id - 1)
-    rom[entry:entry + 8] = bytes([addr & 0xFF, addr >> 8, CONVERTED_MUSIC_BANKS[bank_index],
+    rom[entry:entry + 8] = bytes([addr & 0xFF, addr >> 8, banks[bank_index],
                                   first[3], first[4], first[5], channels, 0])
     return sound_id
+
+
+# Wario Land 3's own songs that a music option's "slots" give another game's
+# song of the same kind (music_categories.py): (sound id, kind, longest).
+# longest None: the song goes round until the game stops it (or the game cuts
+# it off), so any song of the kind will do, one that goes round by preference.
+# A number: a jingle the game leaves that many seconds for, so only a song
+# that plays once and is no longer than that.
+MUSIC_SLOTS = (
+    (0x27, "boss", None),              # the bosses' battle
+    (0x35, "boss", None),              # the hidden figure, first battle
+    (0x3a, "boss", None),              # the hidden figure, second battle
+    (0x23, "fanfare", None),           # level clear, no treasure
+    (0x28, "fanfare", None),           # level clear, with a treasure
+    (0x29, "fanfare", None),           # boss defeated
+    (0x24, "fanfare", 8.5),            # a chest's treasure (4.8 seconds)
+    (0x2b, "fanfare", 3.0),            # golf hole cleared, and an item picked up (2.0 seconds)
+    (0x2d, "boss_intro", None),        # a boss shows up
+    (0x16, "extra", None),             # Hot Wario
+    (0x17, "extra", None),             # Fat Wario
+    (0x18, "extra", None),             # Bouncy Wario
+    (0x19, "extra", None),             # Zombie Wario
+    (0x1a, "extra", None),             # Flat Wario
+    (0x1b, "extra", None),             # Crazy Wario
+    (0x1c, "extra", None),             # Invisible Wario
+    (0x1d, "extra", None),             # Snowman Wario
+    (0x1e, "extra", None),             # Owl Wario
+    (0x1f, "extra", None),             # Ball o' String Wario
+    (0x20, "extra", None),             # Vampire Wario
+    (0x26, "extra", None),             # golf, a hole being played
+    (0x2f, "extra", None),             # the golf lobby
+    (0x2a, "game_over", None),         # golf lost (a 2.2 second jingle; the Game Over screen starts with it too)
+)
+
+
+# The jingle an item picked up on the move plays (a Non-Stop chest's too),
+# and the ROM byte with the frames the level's music waits for it
+# (ItemJingleFrames, door_key_page.asm).
+ITEM_JINGLE_SLOT          = 0x2b
+ITEM_JINGLE_FRAMES_OFFSET = 0x059C47
+
+
+def _give_slot_song(rom: bytearray, params: dict, slot: int, sound_id: int) -> None:
+    """Make one of the game's own songs (sound id slot) play the song of
+    sound_id instead: the slot's sound header becomes a copy of that song's.
+    Everything that starts the slot's song then starts the other one.
+    params: the music option's plan; its "jingle_frames" is how long the
+    item jingle's new song lasts."""
+    src = SOUND_HEADERS_OFFSET + 8 * (sound_id - 1)
+    dst = SOUND_HEADERS_OFFSET + 8 * (slot - 1)
+    rom[dst:dst + 8] = rom[src:src + 8]
+    if slot == ITEM_JINGLE_SLOT and params.get("jingle_frames"):
+        rom[ITEM_JINGLE_FRAMES_OFFSET] = max(1, min(255, int(params["jingle_frames"])))
 
 
 def _alloc_waveform(rom: bytearray, data: bytes):
@@ -508,6 +568,7 @@ AP_OVERWORLD_MSGS_OFFSET         = 0x05BFEF   # APOverworldMsgs: 1 = the ROM sho
 HUD_CHECK_LISTS_OFFSET           = 0x058900   # HudCheckLists in Bank $16 (pinned): the HUD strip's check flags per level (_hud_check_lists)
 HUD_CHECK_LISTS_SIZE             = 0x580      # (treasure_constants.asm)
 SONG_TITLES_OFFSET               = 0x059400   # SongTitles (bank $16, pinned): 25 levels x 40 bytes; the line the pause menu's sign scrolls
+SONG_TITLES_NIGHT_OFFSET         = 0x05B840   # SongTitlesNight (bank $16, pinned): the same for the levels by night
 AP_AUTH_TOKEN_OFFSET             = 0x05BFF0   # APAuthToken: the last 16 bytes of Bank $16 (pinned); the client logs in with them (client.py set_auth)
 AP_CHECK_COUNT_MASK_OFFSET       = 0x004D4C   # RecomputeAPChecksCollected.mask in Bank 1 (AP_CHECKS_* bits: the kinds of check counted)
 START_WITH_AXE_OFFSET            = 0x080F86   # StartWithAxeOpt byte in Bank 20
@@ -624,26 +685,48 @@ _LEVEL_MUSIC = [
 # music table, bank 2 $71e6); key = the place in WL2_SONGS. The others are
 # scene music, not named yet.
 WL2_SONG_NAMES = {
-    0: 'Return the hen to her nest',
-    1: 'Drop the anchor',
-    2: 'Storm the castle',
-    3: 'Escape from the woods',
-    4: 'Go down to the cellar',
-    5: 'Defeat the giant spear man',
-    6: 'Turn off the alarm clock',
-    7: 'Turn off the giant faucet',
-    8: 'Get in the Tea Cup',
-    9: 'Defeat the giant snake',
-    10: 'Stop that train',
-    11: 'Through the thorny maze',
-    12: 'Escape from the factory',
-    13: 'Escape from the Tea Cup',
-    14: 'Up on the rooftop',
-    15: 'Defeat Bobo',
-    16: 'Stop that train',
-    17: 'Defeat four ducks',
-    18: 'Escape from the ruins',
-    43: "Steal the Syrup's treasure",
+    0: "Hen's Nest",
+    1: "S.S. Tea Cup",
+    2: "Storm the Castle!",
+    3: "Escape from the Woods",
+    4: "Down in the Cellar",
+    5: "Lost in the Ruins",
+    6: "One Noisy Morning",
+    7: "The Giant Faucet",
+    8: "Underwater Tunnels",
+    9: "Lair of the Giant Snake",
+    10: "Stop That Train!",
+    11: "Through the Thorny Maze",
+    12: "Factory Escape",
+    13: "Sunk at Ocean Bottom",
+    14: "Up on the Rooftop",
+    15: "Bobo's Roost",
+    16: "The Underground Train",
+    17: "Syrup Castle",
+    18: "Submarine Pyramid",
+    19: "Wario Land (Part 1)",
+    20: "Wario Land (Part 2)",
+    21: "Big Bad Baddie",
+    22: "Anyone for B-Ball",
+    26: "Matching Game",
+    27: "Syrup's Gang",
+    29: "Fat Wario",
+    30: "Hot Wario",
+    31: "Bouncy Wario",
+    32: "Crazy Wario",
+    33: "Zombie Wario",
+    34: "Flat Wario",
+    35: "Tiny Wario",
+    36: "Clear!",
+    37: "Victory!",
+    38: "X Marks the Spot",
+    39: "Farewell to Pirates",
+    40: "Treasure Map",
+    41: "The Journey Home",
+    42: "End Assessment",
+    43: "Skull Castle",
+    44: "Raid of the Black Sugar Pirates",
+    46: "Perfect! (Let's Get That Treasure!)",
 }
 
 _SIGN_GLYPHS = {ch: i for i, ch in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")}
@@ -654,21 +737,63 @@ _SIGN_GLYPHS.update({" ": 0x24, "-": 0x25, "&": 0x26, "'": 0x27, ".": 0x28, ",":
 _MSG_GLYPHS = {ch: i for i, ch in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -&.'")}
 
 
+def _sign_text(text: str) -> str:
+    """A name in the letters the sign has: accents dropped, brackets and "~"
+    turned into dashes, anything else it cannot show left out."""
+    import re
+    import unicodedata
+    text = unicodedata.normalize("NFKD", text).upper()
+    text = text.replace("~", " - ").replace("(", " - ").replace(":", " - ").replace("/", " - ")
+    text = "".join(ch for ch in text if ch in _MSG_GLYPHS)
+    text = re.sub(r" +", " ", text)
+    text = re.sub(r"( - )+", " - ", text)
+    return text.strip(" -")
+
+
 def _song_title(song: str, game: str) -> bytes:
     """A SongTitles entry (40 bytes): the line the pause menu's sign scrolls,
     "SONG - GAME" in the message font's glyphs, then $ff. The sign takes 38 letters;
     a song too long to have its game named too goes without it."""
-    song, game = song.upper(), game.upper()
+    song, game = _sign_text(song), _sign_text(game)
     line = song + " - " + game
     if len(line) > 38:
-        line = song[:38]
+        line = song[:38].rstrip(" -")
     out = bytes(_MSG_GLYPHS.get(ch, 0x24) for ch in line)
     return out + b"\xff" * (40 - len(out))
 
 
-def _write_song_title(rom: bytearray, level: int, song: str, game: str) -> None:
-    dst = SONG_TITLES_OFFSET + 40 * level
+def _write_song_title(rom: bytearray, level: int, song: str, game: str, night: bool = False) -> None:
+    dst = (SONG_TITLES_NIGHT_OFFSET if night else SONG_TITLES_OFFSET) + 40 * level
     rom[dst:dst + 40] = _song_title(song, game)
+
+
+def _level_rows(params: dict):
+    """A music plan's levels as (level, game or None, day song, night song).
+    Rows are [level, day, night], or [level, game, day, night] for the
+    Oracle games; a row with one song (a patch made before day and night
+    were two songs) has it for both."""
+    for row in params.get("levels", []):
+        level, rest = row[0], list(row[1:])
+        game = rest.pop(0) if rest and isinstance(rest[0], str) else None
+        yield level, game, rest[0], rest[-1]
+
+
+def _give_level_songs(rom: bytearray, level: int, day, night, sound, name, game: str) -> None:
+    """Give a level its day and its night song, and the pause menu's sign
+    their names. sound(song) -> its sound id, or None if it cannot be had:
+    then the other song plays day and night; with neither the level keeps
+    its music. name(song) -> the song's name."""
+    ids = {song: sound(song) for song in (day, night)}
+    if ids[day] is None:
+        day = night
+    if ids[night] is None:
+        night = day
+    if ids[day] is None:
+        return
+    dst = LEVEL_MUSIC_OFFSET + 16 * level
+    rom[dst:dst + 16] = _build_level_music_table([(ids[day], ids[night])])
+    _write_song_title(rom, level, name(day), game)
+    _write_song_title(rom, level, name(night), game, night=True)
 
 
 def _build_level_music_table(pairs) -> bytes:
@@ -721,6 +846,10 @@ class WL3ProcedurePatch(APProcedurePatch, APTokenMixin):
         ("apply_oracle_music",    ["oracle_music.json"]),
         # Link's Awakening DX music: the same, with wl3_options.ladx_rom_file.
         ("apply_ladx_music",      ["ladx_music.json"]),
+        # Super Mario Land 2 music: the same, with wl3_options.sml2_rom_file.
+        ("apply_sml2_music",      ["sml2_music.json"]),
+        # Wario Land (the first) music: the same, with wl3_options.wl1_rom_file.
+        ("apply_wl1_music",       ["wl1_music.json"]),
     ]
 
     @classmethod
@@ -838,12 +967,11 @@ class WL3PatchExtension(APPatchExtension):
             rom[entry:entry + 8] = bytes([addr & 0xFF, addr >> 8, new_bank,
                                           first[3], first[4], first[5], channels, 0])
         # the levels: [level 0-24, day song, night song] (indices into WL2_SONGS)
-        for level, day, night in params.get("levels", []):
-            pair = [(WL2_FIRST_MUSIC_ID + day, WL2_FIRST_MUSIC_ID + night)]
-            table = _build_level_music_table(pair)
-            dst = LEVEL_MUSIC_OFFSET + 16 * level
-            rom[dst:dst + 16] = table
-            _write_song_title(rom, level, WL2_SONG_NAMES.get(day, "Song %d" % (day + 1)), "Wario Land II")
+        for level, _game, day, night in _level_rows(params):
+            _give_level_songs(rom, level, day, night, lambda song: WL2_FIRST_MUSIC_ID + song,
+                              lambda song: WL2_SONG_NAMES.get(song, "Song %d" % (song + 1)), "Wario Land II")
+        for slot, song in params.get("slots", []):
+            _give_slot_song(rom, params, slot, WL2_FIRST_MUSIC_ID + song)
         return bytes(rom)
 
     @staticmethod
@@ -880,22 +1008,29 @@ class WL3PatchExtension(APPatchExtension):
         dst = WAVE_SAMPLES_EXT_OFFSET + 16 * (cm.WAVEFORM_FIRST - 0x10)
         rom[dst:dst + 16 * cm.NUM_WAVES] = crystal[cm.WAVES:cm.WAVES + 16 * cm.NUM_WAVES]
         placed: dict = {}              # Crystal song -> WL3 sound id
-        for level, song in params.get("levels", []):
+
+        def sound(song):
+            """the song's sound id, translating it first; None if it cannot be had"""
             if song not in placed:
                 try:
                     sound_id = _place_converted_song(
                         rom, lambda addr, song=song: cm.convert_song(crystal, song, addr))
                 except ValueError as e:
                     log.warning("Pokemon Crystal Music: song %d not translated (%s).", song, e)
-                    continue
+                    return None
                 if sound_id is None:
                     log.warning("Pokemon Crystal Music: no room left for song %d.", song)
-                    continue
+                    return None
                 placed[song] = sound_id
-            sound_id = placed[song]
-            dst = LEVEL_MUSIC_OFFSET + 16 * level
-            rom[dst:dst + 16] = _build_level_music_table([(sound_id, sound_id)])
-            _write_song_title(rom, level, cm.SONG_NAMES.get(song, "Song %d" % song), "Pokemon Crystal")
+            return placed[song]
+
+        for level, _game, day, night in _level_rows(params):
+            _give_level_songs(rom, level, day, night, sound,
+                              lambda song: cm.SONG_NAMES.get(song, "Song %d" % song), "Pokemon Crystal")
+        for slot, song in params.get("slots", []):
+            sound_id = sound(song)
+            if sound_id is not None:
+                _give_slot_song(rom, params, slot, sound_id)
         return bytes(rom)
 
     @staticmethod
@@ -940,10 +1075,12 @@ class WL3PatchExtension(APPatchExtension):
 
         rom = bytearray(rom)
         placed: dict = {}              # (game, song) -> WL3 sound id
-        for level, game, song in params.get("levels", []):
+
+        def sound(game, song):
+            """the song's sound id, translating it first; None if it cannot be had"""
             source = game_rom(game)
             if source is None:
-                continue
+                return None
             if (game, song) not in placed:
                 data, table = source
                 try:
@@ -952,16 +1089,21 @@ class WL3PatchExtension(APPatchExtension):
                             data, table, song, addr, lambda wave: _alloc_waveform(rom, wave)))
                 except ValueError as e:
                     log.warning("Oracle Music: %s song %d not translated (%s).", game, song, e)
-                    continue
+                    return None
                 if sound_id is None:
                     log.warning("Oracle Music: no room left for %s song %d.", game, song)
-                    continue
+                    return None
                 placed[(game, song)] = sound_id
-            sound_id = placed[(game, song)]
-            dst = LEVEL_MUSIC_OFFSET + 16 * level
-            rom[dst:dst + 16] = _build_level_music_table([(sound_id, sound_id)])
-            _write_song_title(rom, level, om.SONG_NAMES[game].get(song, "Song %d" % song),
+            return placed[(game, song)]
+
+        for level, game, day, night in _level_rows(params):
+            _give_level_songs(rom, level, day, night, lambda song, game=game: sound(game, song),
+                              lambda song, game=game: om.SONG_NAMES[game].get(song, "Song %d" % song),
                               "Oracle of " + game.capitalize())
+        for slot, game, song in params.get("slots", []):
+            sound_id = sound(game, song)
+            if sound_id is not None:
+                _give_slot_song(rom, params, slot, sound_id)
         return bytes(rom)
 
     @staticmethod
@@ -994,7 +1136,9 @@ class WL3PatchExtension(APPatchExtension):
             return rom
         rom = bytearray(rom)
         placed: dict = {}              # Link's Awakening song -> WL3 sound id
-        for level, song in params.get("levels", []):
+
+        def sound(song):
+            """the song's sound id, translating it first; None if it cannot be had"""
             if song not in placed:
                 try:
                     sound_id = _place_converted_song(
@@ -1002,15 +1146,134 @@ class WL3PatchExtension(APPatchExtension):
                             ladx, song, addr, lambda wave: _alloc_waveform(rom, wave)))
                 except ValueError as e:
                     log.warning("Link's Awakening Music: song %d not translated (%s).", song, e)
-                    continue
+                    return None
                 if sound_id is None:
                     log.warning("Link's Awakening Music: no room left for song %d.", song)
-                    continue
+                    return None
                 placed[song] = sound_id
-            sound_id = placed[song]
-            dst = LEVEL_MUSIC_OFFSET + 16 * level
-            rom[dst:dst + 16] = _build_level_music_table([(sound_id, sound_id)])
-            _write_song_title(rom, level, lm.SONG_NAMES.get(song, "Song %d" % song), "Link's Awakening")
+            return placed[song]
+
+        for level, _game, day, night in _level_rows(params):
+            _give_level_songs(rom, level, day, night, sound,
+                              lambda song: lm.SONG_NAMES.get(song, "Song %d" % song), "Link's Awakening")
+        for slot, song in params.get("slots", []):
+            sound_id = sound(song)
+            if sound_id is not None:
+                _give_slot_song(rom, params, slot, sound_id)
+        return bytes(rom)
+
+    @staticmethod
+    def apply_sml2_music(caller, rom: bytes, params_filename: str) -> bytes:
+        """Super Mario Land 2 Music option: translate the songs the seed chose
+        from the player's own Super Mario Land 2 ROM (sml2_music.py) and
+        give them to the levels. Without a usable ROM nothing is changed."""
+        import json
+        import logging
+        from . import sml2_music as lm
+        log = logging.getLogger("WL3")
+        raw = caller.get_file(params_filename)
+        if not raw:
+            return rom
+        params = json.loads(raw.decode("utf-8"))
+        if not params.get("enabled"):
+            return rom
+        opts = get_settings().wl3_options
+        path = opts.get("sml2_rom_file", "") if isinstance(opts, dict) else getattr(opts, "sml2_rom_file", "")
+        path = str(path or "")
+        if not path or not os.path.isfile(path):
+            log.warning("Super Mario Land 2 Music: no Super Mario Land 2 ROM set (host.yaml, "
+                        "wl3_options: sml2_rom_file). The levels keep their music.")
+            return rom
+        with open(path, "rb") as f:
+            ladx = f.read()
+        if not lm.is_sml2(ladx):
+            log.warning("Super Mario Land 2 Music: %s is not Super Mario Land 2. "
+                        "The levels keep their music.", path)
+            return rom
+        rom = bytearray(rom)
+        placed: dict = {}              # Super Mario Land 2 song -> WL3 sound id
+
+        def sound(song):
+            """the song's sound id, translating it first; None if it cannot be had"""
+            if song not in placed:
+                try:
+                    sound_id = _place_converted_song(
+                        rom, lambda addr, song=song: lm.convert_song(
+                            ladx, song, addr, lambda wave: _alloc_waveform(rom, wave)))
+                except ValueError as e:
+                    log.warning("Super Mario Land 2 Music: song %d not translated (%s).", song, e)
+                    return None
+                if sound_id is None:
+                    log.warning("Super Mario Land 2 Music: no room left for song %d.", song)
+                    return None
+                placed[song] = sound_id
+            return placed[song]
+
+        for level, _game, day, night in _level_rows(params):
+            _give_level_songs(rom, level, day, night, sound,
+                              lambda song: lm.SONG_NAMES.get(song, "Song %d" % song), "Super Mario Land 2")
+        for slot, song in params.get("slots", []):
+            sound_id = sound(song)
+            if sound_id is not None:
+                _give_slot_song(rom, params, slot, sound_id)
+        return bytes(rom)
+
+    @staticmethod
+    def apply_wl1_music(caller, rom: bytes, params_filename: str) -> bytes:
+        """Wario Land 1 Music option: translate the songs the seed chose
+        from the player's own Wario Land: Super Mario Land 3 ROM (wl1_music.py) and
+        give them to the levels. Without a usable ROM nothing is changed."""
+        import json
+        import logging
+        from . import wl1_music as lm
+        log = logging.getLogger("WL3")
+        raw = caller.get_file(params_filename)
+        if not raw:
+            return rom
+        params = json.loads(raw.decode("utf-8"))
+        if not params.get("enabled"):
+            return rom
+        opts = get_settings().wl3_options
+        path = opts.get("wl1_rom_file", "") if isinstance(opts, dict) else getattr(opts, "wl1_rom_file", "")
+        path = str(path or "")
+        if not path or not os.path.isfile(path):
+            log.warning("Wario Land 1 Music: no Wario Land: Super Mario Land 3 ROM set (host.yaml, "
+                        "wl3_options: wl1_rom_file). The levels keep their music.")
+            return rom
+        with open(path, "rb") as f:
+            ladx = f.read()
+        if not lm.is_wl1(ladx):
+            log.warning("Wario Land 1 Music: %s is not Wario Land: Super Mario Land 3. "
+                        "The levels keep their music.", path)
+            return rom
+        rom = bytearray(rom)
+        from .ladx_music import wl3_pitch_table
+        pitch_table = wl3_pitch_table(rom)      # to tune the notes to the game's exact pitches
+        placed: dict = {}              # Wario Land: Super Mario Land 3 song -> WL3 sound id
+
+        def sound(song):
+            """the song's sound id, translating it first; None if it cannot be had"""
+            if song not in placed:
+                try:
+                    sound_id = _place_converted_song(
+                        rom, lambda addr, song=song: lm.convert_song(
+                            ladx, song, addr, lambda wave: _alloc_waveform(rom, wave), pitch_table))
+                except ValueError as e:
+                    log.warning("Wario Land 1 Music: song %d not translated (%s).", song, e)
+                    return None
+                if sound_id is None:
+                    log.warning("Wario Land 1 Music: no room left for song %d.", song)
+                    return None
+                placed[song] = sound_id
+            return placed[song]
+
+        for level, _game, day, night in _level_rows(params):
+            _give_level_songs(rom, level, day, night, sound,
+                              lambda song: lm.SONG_NAMES.get(song, "Song %d" % song), "Wario Land")
+        for slot, song in params.get("slots", []):
+            sound_id = sound(song)
+            if sound_id is not None:
+                _give_slot_song(rom, params, slot, sound_id)
         return bytes(rom)
 
     @staticmethod
@@ -1494,13 +1757,15 @@ def _build_side_transition_table(world: "WL3World") -> bytes:
 
 def plan_music(world: "WL3World") -> dict:
     """The seed's choice of other games' songs for the levels.
-    -> {"wl2" / "crystal" / "oracle" / "ladx": what the patch step of that
+    -> {"wl2" / "crystal" / "oracle" / "ladx" / "sml2" / "wl1": what the patch step of that
     name reads}. With more than one game's option on, the 25 levels are dealt
     out between the games in turn (as evenly as 25 divides), so every level
     belongs to one game and each patch step only touches its own levels."""
     on = [game for game, option in (("wl2", "wario_land_2_music"), ("crystal", "pokemon_crystal_music"),
                                     ("ages", "oracle_of_ages_music"), ("seasons", "oracle_of_seasons_music"),
-                                    ("ladx", "links_awakening_music"))
+                                    ("ladx", "links_awakening_music"),
+                                    ("sml2", "super_mario_land_2_music"),
+                                    ("wl1", "wario_land_1_music"))
           if bool(getattr(world.options, option, 0))]
     owner: dict = {}                   # level -> game
     if on:
@@ -1512,48 +1777,100 @@ def plan_music(world: "WL3World") -> dict:
         for i, level in enumerate(levels):
             owner[level] = order[i % len(order)]
 
+    # A level only gets a level song (music_categories.py), never a battle
+    # song or a fanfare.
+    from .music_categories import level_songs
+
     def levels_of(*games):
         return [level for level in range(25) if owner.get(level) in games]
 
-    # Wario Land II Music: one of WL2's looping songs (the same by day and
-    # night), no song twice while they last.
+    def day_and_night(game, songs, first=None):
+        """[level, day song, night song] for each of the game's levels: the
+        game's songs in a random order, two a level, round again when they
+        run out. first: the song the first level has by day."""
+        songs = list(songs)
+        world.random.shuffle(songs)
+        if first is not None:
+            songs.insert(0, first)
+        return [[level, songs[(2 * n) % len(songs)], songs[(2 * n + 1) % len(songs)]]
+                for n, level in enumerate(levels_of(game))]
+
+    # Every level has a day song and a night song, both of its game.
+    # Wario Land II Music: WL2's looping level songs.
     wl2_levels = []
     if "wl2" in on:
-        looping = [i for i, s in enumerate(WL2_SONGS) if s[3]]
-        world.random.shuffle(looping)
-        wl2_levels = [[level, looping[n % len(looping)], looping[n % len(looping)]]
-                      for n, level in enumerate(levels_of("wl2"))]
-    # Pokemon Crystal Music: a random Crystal song each. Alone, the first
-    # level gets Goldenrod City.
+        wl2_levels = day_and_night("wl2", level_songs("wl2", [i for i, s in enumerate(WL2_SONGS) if s[3]]))
+    # Pokemon Crystal Music. Alone, the first level has Goldenrod City by day.
     crystal_levels = []
     if "crystal" in on:
         from .crystal_music import GOLDENROD_CITY, NUM_SONGS
-        songs = [s for s in range(1, NUM_SONGS) if s != GOLDENROD_CITY]
-        world.random.shuffle(songs)
-        if len(on) == 1:
-            songs.insert(0, GOLDENROD_CITY)
-        crystal_levels = [[level, songs[n]] for n, level in enumerate(levels_of("crystal"))]
-    # Oracle of Ages / Seasons Music: a random looping song of the level's game.
+        crystal_levels = day_and_night(
+            "crystal", level_songs("crystal", [s for s in range(1, NUM_SONGS) if s != GOLDENROD_CITY]),
+            GOLDENROD_CITY if len(on) == 1 else None)
+    # Oracle of Ages / Seasons Music: [level, game, day song, night song].
     oracle_levels = []
     if "ages" in on or "seasons" in on:
         from .oracle_music import LEVEL_SONGS
         for game in ("ages", "seasons"):
-            songs = list(LEVEL_SONGS[game])
-            world.random.shuffle(songs)
-            oracle_levels += [[level, game, songs[n % len(songs)]]
-                              for n, level in enumerate(levels_of(game))]
+            oracle_levels += [[level, game, day, night] for level, day, night
+                              in day_and_night(game, level_songs(game, LEVEL_SONGS[game]))]
         oracle_levels.sort()
-    # Link's Awakening Music: a random looping song each, no song twice.
-    ladx_levels = []
+    # Link's Awakening, Super Mario Land 2 and Wario Land 1 Music.
+    ladx_levels, sml2_levels, wl1_levels = [], [], []
     if "ladx" in on:
         from .ladx_music import LEVEL_SONGS as LADX_LEVEL_SONGS
-        songs = list(LADX_LEVEL_SONGS)
-        world.random.shuffle(songs)
-        ladx_levels = [[level, songs[n % len(songs)]] for n, level in enumerate(levels_of("ladx"))]
-    return {"wl2": {"enabled": bool(wl2_levels), "levels": wl2_levels},
-            "crystal": {"enabled": bool(crystal_levels), "levels": crystal_levels},
-            "oracle": {"enabled": bool(oracle_levels), "levels": oracle_levels},
-            "ladx": {"enabled": bool(ladx_levels), "levels": ladx_levels}}
+        ladx_levels = day_and_night("ladx", level_songs("ladx", LADX_LEVEL_SONGS))
+    if "sml2" in on:
+        from .sml2_music import LEVEL_SONGS as SML2_LEVEL_SONGS
+        sml2_levels = day_and_night("sml2", level_songs("sml2", SML2_LEVEL_SONGS))
+    if "wl1" in on:
+        from .wl1_music import LEVEL_SONGS as WL1_LEVEL_SONGS
+        wl1_levels = day_and_night("wl1", level_songs("wl1", WL1_LEVEL_SONGS))
+    # Wario Land 3's other songs (MUSIC_SLOTS): each gets a song of its kind
+    # from one of the games, the games taking turns within a kind and no
+    # song twice. A game with no song left that fits takes no turn; if no
+    # game has one, the song stays Wario Land 3's.
+    from .music_categories import slot_songs, plays_once
+    slots: dict = {game: [] for game in ("wl2", "crystal", "oracle", "ladx", "sml2", "wl1")}
+    turn = list(on)
+    world.random.shuffle(turn)
+    used: set = set()                  # (game, song)
+    jingle: dict = {}                  # game -> frames the item jingle's song lasts
+    next_turn: dict = {}               # kind -> whose turn it is (index into turn)
+    for slot, kind, longest in MUSIC_SLOTS if turn else ():
+        for n in range(len(turn)):
+            game = turn[(next_turn.get(kind, 0) + n) % len(turn)]
+            songs = [song for song in slot_songs(game, kind, longest) if (game, song) not in used]
+            if longest is None:
+                loops = [song for song in songs if plays_once(game, song) is None]
+                # a transformation's song has to go round: one that stops would leave silence
+                if kind == "extra":
+                    songs = loops
+                elif kind == "game_over":    # in a jingle's place: one that stops, if there is one
+                    songs = [song for song in songs if song not in loops] or songs
+                else:
+                    songs = loops or songs
+            if not songs:
+                continue
+            song = world.random.choice(songs)
+            used.add((game, song))
+            next_turn[kind] = (next_turn.get(kind, 0) + n + 1) % len(turn)
+            if game in ("ages", "seasons"):
+                slots["oracle"].append([slot, game, song])
+            else:
+                slots[game].append([slot, song])
+            if slot == ITEM_JINGLE_SLOT:
+                # the level's music waits until the jingle is over, and a little longer
+                jingle[("oracle" if game in ("ages", "seasons") else game)] = int(plays_once(game, song) * 60) + 12
+            break
+
+    def part(game, levels):
+        return {"enabled": bool(levels or slots[game]), "levels": levels, "slots": slots[game],
+                "jingle_frames": jingle.get(game, 0)}
+
+    return {"wl2": part("wl2", wl2_levels), "crystal": part("crystal", crystal_levels),
+            "oracle": part("oracle", oracle_levels), "ladx": part("ladx", ladx_levels),
+            "sml2": part("sml2", sml2_levels), "wl1": part("wl1", wl1_levels)}
 
 
 def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
@@ -2669,10 +2986,10 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
                      _json.dumps(enemizer_params).encode("utf-8"))
     # The levels' music from other games (plan_music, made in generate_basic).
     # The patch steps (apply_wl2_music, apply_crystal_music, apply_oracle_music,
-    # apply_ladx_music)
+    # apply_ladx_music, apply_sml2_music, apply_wl1_music)
     # apply it for the games the player has a ROM set for.
     plan = getattr(world, "music_plan", None) or plan_music(world)
-    for name in ("wl2", "crystal", "oracle", "ladx"):
+    for name in ("wl2", "crystal", "oracle", "ladx", "sml2", "wl1"):
         patch.write_file(name + "_music.json", _json.dumps(plan[name]).encode("utf-8"))
     # The seed's logic settings, for the offline debug tool's Logic page.
     patch.write_file("logic.json", _json.dumps(world.logic_settings()).encode("utf-8"))
