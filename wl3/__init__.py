@@ -43,6 +43,8 @@ from .items import (
     QOL_FORM_EXTRA_COPIES,
     ROOM_KEY_BASE_ITEM_ID,
     ROOM_KEY_ITEMS,
+    COMPASS_ITEMS,
+    SIDE_GRANTED_ITEMS,
     TREASURE_TABLE,
     WL3ItemData,
 )
@@ -52,11 +54,9 @@ from .options import (WL3Options, KeyShuffle, CombinedItems, BossDefeats,
                       GolfPrice, GolfBuilding, IHateGolf,
                       GolfParHints, golf_par_hints_split,
                       StartWith, ReduceFlashing, NonStopChests, InGameMessages,
-                      MapTracking,
+                      MapTracking, LevelHUD,
                       TrapFill, TrapWeights, LocalFillPercent,
-                      MusicShuffle, WarioLand2Music, PokemonCrystalMusic, OracleOfAgesMusic,
-                      OracleOfSeasonsMusic, LinksAwakeningMusic, SuperMarioLand2Music,
-                      WarioLand1Music,
+                      MusicShuffle, OtherGamesMusic,
                       EnemyPaletteShuffle, LevelBGPaletteShuffle,
                       OverworldBGPaletteShuffle,
                       WarioPaletteShuffle, WarioColors,
@@ -133,13 +133,10 @@ class WL3WebWorld(WebWorld):
                              GolfParHints]),
         OptionGroup("Quality of Life", [ReduceFlashing,
                                        NonStopChests, InGameMessages,
-                                       MapTracking,
+                                       MapTracking, LevelHUD,
                                        TrapFill, TrapWeights, LocalFillPercent,
                                        RudyHitPoints]),
-        OptionGroup("Cosmetics", [MusicShuffle, WarioLand2Music, PokemonCrystalMusic,
-                                  OracleOfAgesMusic, OracleOfSeasonsMusic,
-                                  LinksAwakeningMusic, SuperMarioLand2Music,
-                                  WarioLand1Music,
+        OptionGroup("Cosmetics", [MusicShuffle, OtherGamesMusic,
                                   OverworldBGPaletteShuffle,
                                   LevelBGPaletteShuffle, EnemyPaletteShuffle,
                                   WarioPaletteShuffle, WarioColors]),
@@ -163,7 +160,7 @@ class WL3Settings(ap_settings.Group):
 
     class WL2RomFile(ap_settings.UserFilePath):
         """Optional: your Wario Land II (USA, Europe) Game Boy Color ROM,
-        for the Wario Land II Music option. Empty: the ROM is looked for among the
+        for the Other Games' Music option. Empty: the ROM is looked for among the
         other Archipelago games' ROMs in host.yaml and in the Archipelago folder."""
         required = False
         description = "Wario Land II ROM File (optional)"
@@ -172,7 +169,7 @@ class WL3Settings(ap_settings.Group):
     rom_file:  RomFile = RomFile(RomFile.copy_to)
     class CrystalRomFile(ap_settings.UserFilePath):
         """Optional: your Pokemon Crystal (USA, Europe) (Rev 1) ROM, for the
-        Pokemon Crystal Music option. Empty: the ROM is looked for among the
+        Other Games' Music option. Empty: the ROM is looked for among the
         other Archipelago games' ROMs in host.yaml and in the Archipelago folder."""
         required = False
         description = "Pokemon Crystal ROM File (optional)"
@@ -180,7 +177,7 @@ class WL3Settings(ap_settings.Group):
 
     class OracleAgesRomFile(ap_settings.UserFilePath):
         """Optional: your Zelda: Oracle of Ages (USA, Australia) ROM, for the
-        Oracle of Ages Music option. Empty: the ROM is looked for among the
+        Other Games' Music option. Empty: the ROM is looked for among the
         other Archipelago games' ROMs in host.yaml and in the Archipelago folder."""
         required = False
         description = "Oracle of Ages ROM File (optional)"
@@ -188,14 +185,14 @@ class WL3Settings(ap_settings.Group):
 
     class OracleSeasonsRomFile(ap_settings.UserFilePath):
         """Optional: your Zelda: Oracle of Seasons (USA, Australia) ROM, for
-        the Oracle of Seasons Music option. Empty: the ROM is looked for among the
+        the Other Games' Music option. Empty: the ROM is looked for among the
         other Archipelago games' ROMs in host.yaml and in the Archipelago folder."""
         required = False
         description = "Oracle of Seasons ROM File (optional)"
         md5s = []
 
     class LadxRomFile(ap_settings.UserFilePath):
-        """Optional: your Zelda: Link's Awakening DX ROM, for the Link's
+        """Optional: your Zelda: Link's Awakening DX ROM, for the Other
         Awakening Music option. Empty: the ROM is looked for among the
         other Archipelago games' ROMs in host.yaml and in the Archipelago folder."""
         required = False
@@ -204,14 +201,14 @@ class WL3Settings(ap_settings.Group):
 
     class Sml2RomFile(ap_settings.UserFilePath):
         """Optional: your Super Mario Land 2: 6 Golden Coins ROM, for the
-        Super Mario Land 2 Music option. Empty: the ROM is looked for among the
+        Other Games' Music option. Empty: the ROM is looked for among the
         other Archipelago games' ROMs in host.yaml and in the Archipelago folder."""
         required = False
         description = "Super Mario Land 2 ROM File (optional)"
         md5s = []
 
     class Wl1RomFile(ap_settings.UserFilePath):
-        """Optional: your Wario Land: Super Mario Land 3 ROM, for the Wario
+        """Optional: your Wario Land: Super Mario Land 3 ROM, for the Other
         Land 1 Music option. Empty: the ROM is looked for among the
         other Archipelago games' ROMs in host.yaml and in the Archipelago folder."""
         required = False
@@ -432,6 +429,7 @@ class WL3World(World):
         "Flippers":  {"Progressive Flippers"},
         "Overalls":  {"Progressive Overalls"},
         "Music Box": {"Red Music Box", "Blue Music Box", "Yellow Music Box", "Green Music Box", "Gold Music Box"},
+        "Compasses": set(COMPASS_ITEMS),
     }
 
     # ------------------------------------------------------------------
@@ -688,6 +686,18 @@ class WL3World(World):
                 items.append(self.create_item(name))
             for _ in range(len(DOOR_SIGN_LOCATION_TABLE) - len(signed_door_keys)):
                 items.append(self.create_item(self.random.choice(filler_items)))
+
+        # HUD on Shuffled: a Compass a level, each in a filler item's place.
+        # A Compass no filler is left for is given from the start.
+        if self.options.hud == LevelHUD.option_shuffled:
+            filler_indices = [i for i, it in enumerate(items)
+                              if it.classification == ItemClassification.filler]
+            self.random.shuffle(filler_indices)
+            for name in COMPASS_ITEMS:
+                if filler_indices:
+                    items[filler_indices.pop()] = self.create_item(name)
+                else:
+                    self.multiworld.push_precollected(self.create_item(name))
 
         # Trap replacement: swap a % of filler items for random trap items.
         # Runs after key shuffle so keyring-padding fillers are also candidates.
@@ -1065,8 +1075,8 @@ class WL3World(World):
                 idx = (loc_data.owlevel - 1) * 4 + loc_data.color_index
                 if item_data.ap_id in TRAP_AP_IDS_SET:
                     key_table[idx] = self.random.choice(TRAP_DISGUISE_POOL)
-                elif item.name in ROOM_KEY_ITEMS:
-                    # plando'd door key: gem placeholder; TrapKeyTable grants it
+                elif item.name in SIDE_GRANTED_ITEMS:
+                    # plando'd door key or compass: its icon; TrapKeyTable grants it
                     key_table[idx] = item_data.tier_ids[0]
             return key_table
 

@@ -194,92 +194,29 @@ class MusicShuffle(Choice):
     default = 0
 
 
-class WarioLand2Music(Toggle):
-    """EXPERIMENTAL. Every level plays a song from Wario Land II instead of its
-    own. The songs are copied from your own Wario Land II (USA, Europe) Game
-    Boy Color ROM when the game is patched: the ROM is found by itself if
-    you have it set up for another Archipelago game or it is in the
-    Archipelago folder; if not, set its path in host.yaml (wl3_options:
-    wl2_rom_file). Without it the levels keep their normal music. Replaces
-    Music Shuffle for the levels. With another game's music option also on,
-    the levels are shared out between the games."""
-    display_name = "Wario Land II Music"
-    default = 0
-
-
-class PokemonCrystalMusic(Toggle):
-    """EXPERIMENTAL. The first level (Out of the Woods) plays Goldenrod City and
-    every other level a random song from Pokemon Crystal, translated from
-    your own Pokemon Crystal (USA, Europe) (Rev 1) ROM when the game is
-    patched: the ROM is found by itself if you have it set up for another
+class OtherGamesMusic(OptionSet):
+    """EXPERIMENTAL. The levels play songs from the other Game Boy/Color games you
+    list here instead of their own. With more than one game listed, the
+    levels are shared out between them. Replaces Music Shuffle for the levels.
+    Games: Wario Land II, Pokemon Crystal, Oracle of Ages, Oracle of Seasons,
+    Link's Awakening DX, Super Mario Land 2, Wario Land 1.
+    The songs are taken from your own ROM of each game when the game is
+    patched. The ROM is found by itself if you have it set up for another
     Archipelago game or it is in the Archipelago folder; if not, set its
-    path in host.yaml (wl3_options: crystal_rom_file). Without the ROM the
-    levels keep their music. With another game's music option also on, the
-    levels are shared out between the games (and Goldenrod City is one song
-    among the others)."""
-    display_name = "Pokemon Crystal Music"
-    default = 0
+    path in host.yaml (wl3_options). A game whose ROM is not found is
+    skipped: its levels keep their normal music."""
+    display_name = "Other Games' Music"
+    valid_keys = ["Wario Land II", "Pokemon Crystal", "Oracle of Ages", "Oracle of Seasons",
+                  "Link's Awakening DX", "Super Mario Land 2", "Wario Land 1"]
+    default = frozenset()
 
 
-class OracleOfAgesMusic(Toggle):
-    """EXPERIMENTAL. Every level plays a random song from The Legend of Zelda:
-    Oracle of Ages, translated from your own Oracle of Ages (USA, Australia)
-    ROM when the game is patched: the ROM is found by itself if you have it
-    set up for another Archipelago game or it is in the Archipelago folder;
-    if not, set its path in host.yaml (wl3_options: oracle_ages_rom_file).
-    Without the ROM the levels keep their music. With another game's music
-    option also on, the levels are shared out between the games."""
-    display_name = "Oracle of Ages Music"
-    default = 0
-
-
-class OracleOfSeasonsMusic(Toggle):
-    """EXPERIMENTAL. Every level plays a random song from The Legend of Zelda:
-    Oracle of Seasons, translated from your own Oracle of Seasons (USA,
-    Australia) ROM when the game is patched: the ROM is found by itself if
-    you have it set up for another Archipelago game or it is in the
-    Archipelago folder; if not, set its path in host.yaml (wl3_options:
-    oracle_seasons_rom_file). Without the ROM the levels keep their music.
-    With another game's music option also on, the levels are shared out
-    between the games."""
-    display_name = "Oracle of Seasons Music"
-    default = 0
-
-
-class LinksAwakeningMusic(Toggle):
-    """EXPERIMENTAL. Every level plays a random song from The Legend of Zelda:
-    Link's Awakening DX, translated from your own Link's Awakening DX ROM
-    when the game is patched: the ROM is found by itself if you have it set
-    up for another Archipelago game or it is in the Archipelago folder; if
-    not, set its path in host.yaml (wl3_options: ladx_rom_file). Without the
-    ROM the levels keep their music. With another game's music option also
-    on, the levels are shared out between the games."""
-    display_name = "Link's Awakening Music"
-    default = 0
-
-
-class SuperMarioLand2Music(Toggle):
-    """EXPERIMENTAL. Every level plays a random song from Super Mario Land 2: 6
-    Golden Coins, translated from your own Super Mario Land 2 ROM when the
-    game is patched: the ROM is found by itself if you have it set up for
-    another Archipelago game or it is in the Archipelago folder; if not, set
-    its path in host.yaml (wl3_options: sml2_rom_file). Without the ROM the
-    levels keep their music. With another game's music option also on, the
-    levels are shared out between the games."""
-    display_name = "Super Mario Land 2 Music"
-    default = 0
-
-
-class WarioLand1Music(Toggle):
-    """EXPERIMENTAL. Every level plays a random song from Wario Land: Super Mario
-    Land 3 (the first Wario Land), translated from your own Wario Land ROM
-    when the game is patched: the ROM is found by itself if you have it set
-    up for another Archipelago game or it is in the Archipelago folder; if
-    not, set its path in host.yaml (wl3_options: wl1_rom_file). Without the
-    ROM the levels keep their music. With another game's music option also
-    on, the levels are shared out between the games."""
-    display_name = "Wario Land 1 Music"
-    default = 0
+# Other Games' Music name -> the name the music plan and patch steps use.
+OTHER_MUSIC_GAMES = {
+    "Wario Land II": "wl2", "Pokemon Crystal": "crystal", "Oracle of Ages": "ages",
+    "Oracle of Seasons": "seasons", "Link's Awakening DX": "ladx",
+    "Super Mario Land 2": "sml2", "Wario Land 1": "wl1",
+}
 
 
 class EnemyPaletteShuffle(Toggle):
@@ -493,6 +430,20 @@ class LockedDoors(Toggle):
     default = 0
 
 
+class LevelHUD(Choice):
+    """Adds a counter to the corner of the screen that shows how many
+    checks you've completed in a level.
+    Start With: every level shows it from the start.
+    Shuffled: adds 25 Compasses to the pool, allowing you to see the HUD
+    once you've received that level's Compass.
+    No HUD: No compasses or and HUD counter isn't shown."""
+    display_name = "HUD"
+    option_start_with = 0
+    option_shuffled = 1
+    option_no_hud = 2
+    default = 0
+
+
 class BossDefeats(Toggle):
     """Adds 10 boss-defeat locations to the pool. This option can be used
      with "Bosses_Required" as well 
@@ -699,13 +650,7 @@ class WL3Options(PerGameCommonOptions):
     key_shuffle:                  KeyShuffle
     keyring_count:                KeyringCount
     transformation_shuffle:       TransformationShuffle
-    wario_land_2_music:           WarioLand2Music
-    pokemon_crystal_music:        PokemonCrystalMusic
-    oracle_of_ages_music:         OracleOfAgesMusic
-    oracle_of_seasons_music:      OracleOfSeasonsMusic
-    links_awakening_music:        LinksAwakeningMusic
-    super_mario_land_2_music:     SuperMarioLand2Music
-    wario_land_1_music:           WarioLand1Music
+    other_games_music:            OtherGamesMusic
     rudy_hit_points:              RudyHitPoints
     door_shuffle:                 DoorShuffle
     # QoL
@@ -720,6 +665,7 @@ class WL3Options(PerGameCommonOptions):
     bigcoinsanity:                BigCoinsanity
     coin_blocksanity:             CoinBlocksanity
     locked_doors:                 LockedDoors
+    hud:                          LevelHUD
     boss_defeats:                 BossDefeats
     shopsanity:                   Shopsanity
     shop_price_tier:              ShopPriceTier

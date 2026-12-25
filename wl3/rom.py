@@ -75,6 +75,7 @@ TREASURE_PUFFY_TILE_OFFSET       = 0x099c40   # TreasurePuffyFormGfx     — 64 
 TREASURE_ROLL_TILE_OFFSET        = 0x099c80   # TreasureRollFormGfx      — 64 bytes (4 tiles, 2bpp)
 TREASURE_DOOR_KEY_TILE_OFFSET    = 0x099d00   # TreasureDoorKeyGfx       — 64 bytes (4 tiles, 2bpp)
 TREASURE_DOOR_UNLOCK_TILE_OFFSET = 0x099d40   # TreasureDoorUnlockGfx    — 64 bytes (4 tiles, 2bpp)
+TREASURE_COMPASS_TILE_OFFSET     = 0x099d80   # TreasureCompassGfx       — 64 bytes (4 tiles, 2bpp)
 
 # Vanilla Form icon extractions. Each entry:
 #   (kind, offset, length, crop_x, crop_y, dest_offset)
@@ -125,8 +126,8 @@ FORM_ICON_FLIPPED_EXTRACTIONS = (
 VANILLA_FONT_SOURCE = (0x1f1d5d, 3685)
 SIGN_ARROW_GLYPHS_OFFSET         = 0x052C82   # SignFontArrow
 MSG_FONT_TILES_OFFSET            = 0x027800   # MsgFontTiles — 32 bytes per glyph
-TITLE_SMALL_FONT_OFFSET          = 0x09AC52   # TitleSmallFontGfx — 16 bytes per tile
-CHECKS_EXTRA_TILES_OFFSET        = 0x09AAB2   # ChecksExtraTilesGfx — 16 bytes per tile
+TITLE_SMALL_FONT_OFFSET          = 0x09AC92   # TitleSmallFontGfx — 16 bytes per tile
+CHECKS_EXTRA_TILES_OFFSET        = 0x09AAF2   # ChecksExtraTilesGfx — 16 bytes per tile
 
 # Door key icon: the locked door's handle and keyhole, cut out of the vanilla
 # door tiles (main_tiles38, plain 16-tile-wide sheet) — see _build_door_key_icon.
@@ -135,9 +136,9 @@ DOOR_KEY_ICON_SOURCE = (0x157000, 2048)
 # the one below it (8x16 OBJ pair) — see _build_door_unlock_icon.
 DOOR_UNLOCK_ICON_SOURCE = 0x02f000 + 0x48 * 16
 
-TREASURE_DUMMY_PAL_OFFSET        = 0x09BD05   # TreasureOBPals[$65] — 1 byte (palette index)
+TREASURE_DUMMY_PAL_OFFSET        = 0x09BD45   # TreasureOBPals[$65] — 1 byte (palette index)
 TREASURE_GFX_BASE                = 0x098000   # TreasureGfx[0] — each entry 64 bytes
-TREASURE_PAL_BASE                = 0x09BCA0   # TreasureOBPals[0] — each entry 1 byte
+TREASURE_PAL_BASE                = 0x09BCE0   # TreasureOBPals[0] — each entry 1 byte
 KEY_COLOR_PALS = [0x08, 0x05, 0x06, 0x07]    # OBPAL: grey, red, green, blue
 OBPAL_TREASURE_PURPLE = 0x09
 # Combined unlock items: blue (OBPAL_TREASURE_BLUE). Purple until 2026-11-29;
@@ -291,6 +292,41 @@ def _build_door_unlock_icon(tiles: bytes) -> bytes:
                 canvas[t * 8 + r][c] = p
                 canvas[t * 8 + r][15 - c] = p
     return _encode_icon_from_pixels(canvas, 0, 0)
+
+
+def _build_compass_icon(rom: bytes) -> bytes:
+    """The Compass icon (the HUD items): the overworld map's compass as the
+    North map shows it, from the ROM being patched - the rose from the
+    map's own tiles ($170-$178, 24x24: its darkest colour), the sprite that
+    fills it (the common sheet's tile pair $46, and its mirror image) and
+    the "N" on top (pair $48). An icon is 16x16, so it is the middle of
+    the 24x24: the face, without the arrow tips. Colours: 1 the letter,
+    2 the face, 3 the lines."""
+    from . import overworld_adjust as oa
+    own = oa._tiles(oa._unpack(rom, OVERWORLD_NORTH_GFX_OFFSET, 0x1800) + bytes(0x1800))
+    common = oa._tiles(oa._unpack(rom, OVERWORLD_COMMON_GFX_OFFSET, 0x1800) + bytes(0x1800))
+    big = [[0] * 24 for _ in range(24)]
+    for i in range(9):
+        for p, value in enumerate(own[0x170 + i]):
+            if value == 3:
+                big[(i // 3) * 8 + p // 8][(i % 3) * 8 + p % 8] = 3
+
+    def pair(tile: int) -> list:
+        """an 8x16 sprite: 16 rows of 8"""
+        return [list(common[tile + t][y * 8:y * 8 + 8]) for t in range(2) for y in range(8)]
+
+    face = [row + row[::-1] for row in pair(0x46)]
+    for y in range(16):
+        for x in range(16):
+            if face[y][x] and not big[4 + y][4 + x]:
+                big[4 + y][4 + x] = 2
+    for y, row in enumerate(pair(0x48)):
+        for x, value in enumerate(row):
+            if value:
+                big[4 + y][8 + x] = 1 if value == 1 else 3
+    for y, x in ((4, 4), (4, 19), (19, 4), (19, 19)):     # a stray dot of an arrow in each corner
+        big[y][x] = 0
+    return _encode_icon_from_pixels(big, 4, 4)
 
 
 def _build_sign_arrow(pixels) -> bytes:
@@ -638,6 +674,7 @@ RICHTERTOFFEN_SHAKE_OFFSET       = 0x041106   # CountRichtertoffenFunc.LandShake
 AP_OVERWORLD_MSGS_OFFSET         = 0x05BFEF   # APOverworldMsgs: 1 = the ROM shows overworld messages itself (read by the client)
 HUD_CHECK_LISTS_OFFSET           = 0x058900   # HudCheckLists in Bank $16 (pinned): the HUD strip's check flags per level (_hud_check_lists)
 HUD_CHECK_LISTS_SIZE             = 0x580      # (treasure_constants.asm)
+HUD_START_FLAGS_OFFSET           = 0x058ED5   # HudStartFlags (bank $16): 4 bytes, a bit a level (0-24) whose HUD counter shows without its compass
 SONG_TITLES_OFFSET               = 0x059400   # SongTitles (bank $16, pinned): 25 levels x 40 bytes; the line the pause menu's sign scrolls
 SONG_TITLES_NIGHT_OFFSET         = 0x05B840   # SongTitlesNight (bank $16, pinned): the same for the levels by night
 AP_AUTH_TOKEN_OFFSET             = 0x05BFF0   # APAuthToken: the last 16 bytes of Bank $16 (pinned); the client logs in with them (client.py set_auth)
@@ -661,7 +698,7 @@ LOCKED_DOORS_TABLE_OFFSET        = 0x023A2A   # LockedDoors
 DOOR_SIGNS_TABLE_OFFSET          = 0x022FA7   # DoorSigns
 DOOR_PALETTES_TABLE_OFFSET       = 0x022C0E   # DoorPalettes
 PADLOCK_LOADS_TABLE_OFFSET       = 0x022F19   # PadlockLoads
-DOOR_KEYS_PAGE_OPT_OFFSET        = 0x09BEDC   # DoorKeysPageOpt byte in Bank 26 (1 = pause screen has the door-key pages)
+DOOR_KEYS_PAGE_OPT_OFFSET        = 0x09BF1D   # DoorKeysPageOpt byte in Bank 26 (1 = pause screen has the door-key pages)
 HIDDEN_PASSAGES_REVEALED_OFFSET = 0x01FE3F  # HiddenPassagesRevealedOpt byte (floating ROMX section — re-check after linker shifts)
 GOLF_PRICE_OPT_OFFSET            = 0x003A00   # GolfPriceOpt byte in Home bank
 GOLF_BUILDING_OPT_OFFSET         = 0x003A01   # GolfBuildingOpt byte in Home bank
@@ -677,7 +714,7 @@ GOLF_PAR_HINT_FREQ_OFFSET        = 0x003A6E   # GolfParHintFrequencyOpt byte in 
 # (label HiddenFigureFunc.hit_points, 13:4d3d). Vanilla is 4; the option allows 1-10.
 # tools/check_rom_offsets.py checks this address after every build.
 RUDY_HIT_POINTS_OFFSET           = 0x04CD3D
-TREASURE_OB_PALS_OFFSET          = 0x09BCA0   # TreasureOBPals table (indexed by treasure ID)
+TREASURE_OB_PALS_OFFSET          = 0x09BCE0   # TreasureOBPals table (indexed by treasure ID)
 
 # Combined-item companion chains: collecting key → also grant value (chained).
 # Tusk Set: $24→$25→$26 (two hops).
@@ -1022,6 +1059,8 @@ class WL3PatchExtension(APPatchExtension):
         rom[TREASURE_DOOR_KEY_TILE_OFFSET:TREASURE_DOOR_KEY_TILE_OFFSET + len(encoded)] = encoded
         encoded = _build_door_unlock_icon(vanilla[DOOR_UNLOCK_ICON_SOURCE:DOOR_UNLOCK_ICON_SOURCE + 32])
         rom[TREASURE_DOOR_UNLOCK_TILE_OFFSET:TREASURE_DOOR_UNLOCK_TILE_OFFSET + len(encoded)] = encoded
+        encoded = _build_compass_icon(bytes(rom))
+        rom[TREASURE_COMPASS_TILE_OFFSET:TREASURE_COMPASS_TILE_OFFSET + len(encoded)] = encoded
         src_offset, src_length = VANILLA_FONT_SOURCE
         font = _wl3_rle_decompress(vanilla[src_offset:src_offset + src_length])
         encoded = _build_sign_arrow(_decode_tilemap(font, width_tiles=16))
@@ -1917,15 +1956,12 @@ def _build_side_transition_table(world: "WL3World") -> bytes:
 def plan_music(world: "WL3World") -> dict:
     """The seed's choice of other games' songs for the levels.
     -> {"wl2" / "crystal" / "oracle" / "ladx" / "sml2" / "wl1": what the patch step of that
-    name reads}. With more than one game's option on, the 25 levels are dealt
+    name reads}. With more than one game chosen (Other Games' Music), the 25 levels are dealt
     out between the games in turn (as evenly as 25 divides), so every level
     belongs to one game and each patch step only touches its own levels."""
-    on = [game for game, option in (("wl2", "wario_land_2_music"), ("crystal", "pokemon_crystal_music"),
-                                    ("ages", "oracle_of_ages_music"), ("seasons", "oracle_of_seasons_music"),
-                                    ("ladx", "links_awakening_music"),
-                                    ("sml2", "super_mario_land_2_music"),
-                                    ("wl1", "wario_land_1_music"))
-          if bool(getattr(world.options, option, 0))]
+    from .options import OTHER_MUSIC_GAMES
+    chosen = {name.casefold() for name in world.options.other_games_music.value}
+    on = [game for name, game in OTHER_MUSIC_GAMES.items() if name.casefold() in chosen]
     owner: dict = {}                   # level -> game
     if on:
         order = list(on)
@@ -2207,8 +2243,14 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
         PROGRESSIVE_ITEMS as _PI,
         TRANSFORM_UNLOCK_ITEMS as _TUI,
         ROOM_KEY_ITEMS as _RKI,
+        COMPASS_ITEMS as _CI,
+        COMPASS_BASE_ITEM_ID as _CBI,
         ITEM_TABLE as _IT,
     )
+    # HUD option: the levels whose counter shows without a Compass
+    # (HudStartFlags, a bit a level): all with Start With, none with No HUD,
+    # with Shuffled the start inventory's Compasses.
+    hud_start = 0x01FFFFFF if int(world.options.hud) == 0 else 0
     initial_treasures = bytearray((0x65 // 8) + 1)  # 13 bytes, matches wTreasuresCollected
     initial_keys = bytearray(25)                    # matches wKeyInventory
     initial_form_unlocks  = 0                       # OR'd into wTransformUnlocks
@@ -2240,6 +2282,9 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
                     initial_treasures[tid >> 3] |= 1 << (tid & 7)
         elif name in _RKI:
             pass  # door key: tier_ids is a gem placeholder; AP client delivers
+        elif name in _CI:
+            if int(world.options.hud) == 1:
+                hud_start |= 1 << (_CI[name].ap_id - _CBI)
         elif name in _PI:
             # Progressive start: grant tier 1 (matches AP "one precollected = first tier").
             tid = _PI[name].tier_ids[0]
@@ -2250,6 +2295,7 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
                 initial_treasures[tid >> 3] |= 1 << (tid & 7)
     patch.write_token(APTokenTypes.WRITE, INITIAL_TREASURES_OFFSET, bytes(initial_treasures))
     patch.write_token(APTokenTypes.WRITE, INITIAL_KEYS_OFFSET, bytes(initial_keys))
+    patch.write_token(APTokenTypes.WRITE, HUD_START_FLAGS_OFFSET, hud_start.to_bytes(4, "little"))
     patch.write_token(APTokenTypes.WRITE, INITIAL_TRANSFORM_UNLOCKS_OFFSET,  bytes([initial_form_unlocks]))
     patch.write_token(APTokenTypes.WRITE, INITIAL_TRANSFORM_UNLOCKS2_OFFSET, bytes([initial_form_unlocks2]))
 
@@ -2687,7 +2733,8 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
             elif item.name in KEYRING_ITEM_TABLE:
                 # Keyrings aren't in ITEM_TABLE; use the keyring sprite.
                 shop_slot_items[slot] = KEYRING_TREASURE_ID
-            elif item.code is not None and 7_770_600 <= item.code < 7_770_736:  # a door key (ROOM_KEY_BASE_ITEM_ID + door index)
+            elif item.code is not None and (7_770_600 <= item.code < 7_770_736       # a door key (ROOM_KEY_BASE_ITEM_ID + door index)
+                                            or 7_770_900 <= item.code < 7_770_925):  # a Compass (COMPASS_BASE_ITEM_ID + level)
                 # Door keys keep the gem in the shop: the shop slot's id is
                 # also what a purchase grants, and the door key icon ($74)
                 # is display-only.

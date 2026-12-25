@@ -1206,11 +1206,41 @@ ROOM_KEY_ITEMS: Dict[str, WL3ItemData] = {
 DOOR_KEY_CODE_BASE = 0x20  # DOOR_KEY_CODE_BASE, treasure_constants.asm
 MAX_LOCKED_DOORS = 136     # MAX_LOCKED_DOORS, treasure_constants.asm (SignItems size)
 
-# AP item id → Trap*Table side-table code (TRAP_* or door key).
+# The HUD items (HUD option on Shuffled): one Compass a level, which makes
+# that level's check counter show. Granted like a door key: the main item
+# table shows COMPASS_TREASURE_ID (the compass icon, a no-op grant) and the
+# side table holds COMPASS_CODE_BASE + level (owlevel - 1), which the ROM
+# hands to GrantSideItemCode (its bit in wHudItemFlags). The AP client sets
+# the same bit for a Compass found elsewhere.
+COMPASS_BASE_ITEM_ID = BASE_ITEM_ID + 900  # 7_770_900 + (owlevel - 1)
+COMPASS_CODE_BASE = DOOR_KEY_CODE_BASE + MAX_LOCKED_DOORS  # COMPASS_CODE_BASE, treasure_constants.asm
+COMPASS_TREASURE_ID = 0x76                 # TREASURE_COMPASS_ICON (TreasureCompassGfx)
+
+
+def _build_compass_items() -> Dict[str, WL3ItemData]:
+    from .locations import LEVEL_LIST
+    out, count = {}, {}
+    for owlevel, _name, region in sorted(LEVEL_LIST):
+        count[region] = count.get(region, 0) + 1
+        out["%s%d - Compass" % (region[0], count[region])] = WL3ItemData(
+            ap_id=COMPASS_BASE_ITEM_ID + owlevel - 1,
+            classification=ItemClassification.useful,
+            tier_ids=[COMPASS_TREASURE_ID],
+        )
+    return out
+
+
+COMPASS_ITEMS: Dict[str, WL3ItemData] = _build_compass_items()
+# the items a side table's code grants and the main table only shows
+SIDE_GRANTED_ITEMS: Dict[str, WL3ItemData] = {**ROOM_KEY_ITEMS, **COMPASS_ITEMS}
+
+# AP item id → Trap*Table side-table code (TRAP_*, door key or compass).
 SIDE_TABLE_CODES: Dict[int, int] = {
     **TRAP_AP_IDS,
     **{item.ap_id: DOOR_KEY_CODE_BASE + (item.ap_id - ROOM_KEY_BASE_ITEM_ID)
        for item in ROOM_KEY_ITEMS.values()},
+    **{item.ap_id: COMPASS_CODE_BASE + (item.ap_id - COMPASS_BASE_ITEM_ID)
+       for item in COMPASS_ITEMS.values()},
 }
 
 # Treasures removed from the pool when Transformation Shuffle is ON.
@@ -1264,7 +1294,7 @@ _used = {item.tier_ids[0] for item in TREASURE_TABLE.values()}
 assert not (_used & _PROGRESSIVE_TREASURE_IDS), "Progressive treasure IDs must not overlap regular table"
 
 # Combined lookup: name → data (regular + progressive + combined + traps + transform unlocks)
-ITEM_TABLE: Dict[str, WL3ItemData] = {**TREASURE_TABLE, **PROGRESSIVE_ITEMS, **COMBINED_ITEMS, **TRAP_ITEMS, **TRANSFORM_UNLOCK_ITEMS, **ROOM_KEY_ITEMS}
+ITEM_TABLE: Dict[str, WL3ItemData] = {**TREASURE_TABLE, **PROGRESSIVE_ITEMS, **COMBINED_ITEMS, **TRAP_ITEMS, **TRANSFORM_UNLOCK_ITEMS, **ROOM_KEY_ITEMS, **COMPASS_ITEMS}
 
 # Reverse lookup by AP ID
 ID_TO_ITEM: Dict[int, WL3ItemData] = {item.ap_id: item for item in ITEM_TABLE.values()}
