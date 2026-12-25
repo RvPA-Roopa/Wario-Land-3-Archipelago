@@ -168,7 +168,7 @@ class WL3Settings(ap_settings.Group):
 
     rom_file:  RomFile = RomFile(RomFile.copy_to)
     class CrystalRomFile(ap_settings.UserFilePath):
-        """Optional: your Pokemon Crystal (USA, Europe) (Rev 1) ROM, for the
+        """Optional: your Pokemon Crystal (USA, Europe) (v1.0 or Rev 1) ROM, for the
         Other Games' Music option. Empty: the ROM is looked for among the
         other Archipelago games' ROMs in host.yaml and in the Archipelago folder."""
         required = False
@@ -303,7 +303,7 @@ def _add_launcher_components() -> None:
         pass
     try:
         components.append(Component("Wario Land 3 Adjuster", description=
-                                    "Choose the songs of a Wario Land 3 patch (.apwl3) after generation.",
+                                    "Choose the songs and colors of a Wario Land 3 patch (.apwl3) after generation.",
                                     **kwargs))
     except TypeError:                   # no description yet in this Archipelago
         components.append(Component("Wario Land 3 Adjuster", **kwargs))

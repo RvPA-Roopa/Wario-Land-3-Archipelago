@@ -65,9 +65,24 @@ SLOT_NAMES = {
     0x26: "Golf",
     0x2f: "Golf lobby",
     0x2a: "Golf lost / Game Over jingle",
+    0x39: "The hidden figure appears",
+    0x21: "Overworld - Day",
+    0x22: "Overworld - Night",
+    0x33: "Title screen",
+    0x37: "Treasure collection",
+    0x2e: "Action help",
+    0x30: "Game Over",
+    0x34: "Intro",
+    0x32: "The temple",
+    0x2c: "The music boxes play",
+    0x15: "Credits",
+    0x38: "Epilogue",
+    0x36: "Perfect",
 }
-_GROUP_OF_KIND = {"boss": "Bosses", "boss_intro": "Bosses", "fanfare": "Fanfares"}
-GROUPS = ("Levels", "Bosses", "Fanfares", "Transformations", "Golf")
+_GROUP_OF_KIND = {"boss": "Bosses", "boss_intro": "Bosses", "fanfare": "Fanfares",
+                  "map": "Overworld and Menus", "menu": "Overworld and Menus", "game_over": "Overworld and Menus",
+                  "scene": "Scenes and Ending", "ending": "Scenes and Ending"}
+GROUPS = ("Levels", "Bosses", "Fanfares", "Transformations", "Golf", "Overworld and Menus", "Scenes and Ending")
 
 
 def _level_names() -> list:

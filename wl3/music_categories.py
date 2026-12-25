@@ -42,15 +42,16 @@ _TAGS = {
         "level": "02 03 04 05 0e 0f 10 12 15 16 1a 1b 1c 21 23 25 26 28 2b 2c 2d 33 34 35 36 3c 3d "
                  "3e 41 42 43 44 45 47 48 49 4d 4f 55 56 57 63 65 66",
         "boss": "06 07 08 29 2a 2e 2f 30 31 4a 5d 61 64",
-        "boss_intro": "0a 0b 0c 1f 20 27 37 38 39 3a 3b",
+        "boss_intro": "0a 0b 0c 1f 20 27 37 38 39 3a",
         "fanfare": "0d 17 18 19 4c",
         "map": "09 13 46",
         "menu": "01 5e 5f",
         "ending": "14 24 5c",
         "extra": "32 58 59",
         "scene": "11 1e 22 4e 52 53 54 62",
-        "other": "1d 3f 40 4b 50 51 5a 5b",
-        "unused": "60",
+        "other": "1d 3f 40 50 51 5b",
+        # 3b, 4b, 5a: the translation comes out wrong
+        "unused": "3b 4b 5a 60",
     },
     "ages": {
         "level": "05 07 0a 0b 0c 12 13 14 15 16 17 18 19 1a 1c 20 22 24 25 26 27 28 2f 30 31 36 3e",
@@ -169,7 +170,7 @@ _PLAYS_ONCE = {
 }
 
 # Songs the translators cannot do (too long for a bank, or never ending).
-_NOT_TRANSLATED = {"crystal": {0x3a}, "ladx": {0x23}}
+_NOT_TRANSLATED = {"crystal": {0x3a}, "ladx": {0x23, 0x3d}, "wl1": {0x29}}
 
 
 def plays_once(game: str, song: int):

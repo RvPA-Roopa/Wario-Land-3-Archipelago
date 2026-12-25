@@ -34,7 +34,10 @@ No Archipelago imports: the module also runs by itself for testing.
 """
 from __future__ import annotations
 
-CRYSTAL_ROM_SHA1 = "f2f52230b536214ef7c9924f483392993e226cfb"   # Pokemon Crystal (USA, Europe) (Rev 1)
+# Pokemon Crystal (USA, Europe): the first release and Rev 1. Their music
+# is byte for byte the same, at the same addresses.
+CRYSTAL_ROM_SHA1S = ("f4cd194bdee0d04ca4eac29e09b8e4e9d818c133",      # v1.0
+                     "f2f52230b536214ef7c9924f483392993e226cfb")      # Rev 1 (v1.1)
 MUSIC_TABLE = 0x3a * 0x4000 + 0x106e      # Music: (bank, address) per song
 NUM_SONGS = 103
 GOLDENROD_CITY = 0x3d

@@ -39,7 +39,7 @@ def games_of(data: bytes) -> set:
     sha1 = hashlib.sha1(data).hexdigest()
     if sha1 == WL2_ROM_SHA1:
         out.add("wl2")
-    if sha1 == crystal_music.CRYSTAL_ROM_SHA1:
+    if sha1 in crystal_music.CRYSTAL_ROM_SHA1S:
         out.add("crystal")
     name = oracle_music.GAMES.get(sha1, ("",))[0].lower()
     for game in ("ages", "seasons"):

@@ -146,6 +146,14 @@ SLOT_PACKAGES = {
     2: SLOT_2_PACKAGES, 3: SLOT_3_PACKAGES,
 }
 
+# What the last generate_patch_writes call gave each room group it changed:
+# {wgid: for each of its four slots (the slot the enemy is native to, its
+# picture's address, how many enemies of it the group has)}. Only read by
+# the throw-block check (tools/check_throw_block_seeds.py); nothing in the
+# game depends on it.
+LAST_ASSIGNMENT: dict = {}
+_COMPOSED: dict = {}        # a composed slot's bytes -> the same four entries
+
 
 def _encode_data_ptr(addr: int, target_slot: int, native_slot: int) -> int:
     """Encode a data_ptr for the engine's spawn-time bit extraction.
@@ -684,6 +692,8 @@ def _compose_random_slot(rng, palette_lookup,
     slot_bytes = _emit_slot_bytes(
         chosen, [len(pkg["data_addrs"]) for pkg in chosen],
         palette_lookup, native_slots=native_slots)
+    _COMPOSED[slot_bytes] = tuple((native_slots[i], pkg["gfx_addr"], len(pkg["data_addrs"]))
+                                  for i, pkg in enumerate(chosen))
     return slot_bytes, tuple(pkg["gfx_addr"] for pkg in chosen)
 
 
@@ -753,6 +763,8 @@ def _compose_custom_slot(rng, sig: tuple, palette_lookup,
             len(chosen[force_throwable_slot]["data_addrs"])
     slot_bytes = _emit_slot_bytes(chosen, data_counts, palette_lookup,
                                   native_slots=native_slots)
+    _COMPOSED[slot_bytes] = tuple((native_slots[i], pkg["gfx_addr"], data_counts[i])
+                                  for i, pkg in enumerate(chosen))
     return slot_bytes, tuple(pkg["gfx_addr"] for pkg in chosen)
 
 
@@ -814,6 +826,8 @@ def generate_patch_writes(rng, palette_lookup, *, grouped: bool = False,
     groups = enemizer_data.OBJECT_GROUPS
     wgid_to_real = enemizer_data.WGID_TO_REAL_GID
     rooms = enemizer_data.ROOM_OFFSETS
+    LAST_ASSIGNMENT.clear()
+    _COMPOSED.clear()
 
     # (slot_index, gfx_addr) pairs that require WHOLE-group vanilla
     # preservation. See prior comments for rationale.
@@ -1333,9 +1347,12 @@ def generate_patch_writes(rng, palette_lookup, *, grouped: bool = False,
         # Patch ObjectGroups[wgid][2..3] = dw (SLOT_BANK_ADDR_BASE + slot*64)
         slot_bank_addr = SLOT_BANK_ADDR_BASE + slot * SLOT_SIZE
         patch_off = OBJECT_GROUPS_ROM_OFFSET + wgid * 4 + 2
+        LAST_ASSIGNMENT[wgid] = slot
         writes.append((patch_off,
                        slot_bank_addr.to_bytes(2, "little")))
 
+    for wgid, slot in list(LAST_ASSIGNMENT.items()):
+        LAST_ASSIGNMENT[wgid] = _COMPOSED.get(bytes(composed[slot * SLOT_SIZE:(slot + 1) * SLOT_SIZE]))
     assert len(composed) == TABLE_SIZE, \
         f"composed {len(composed)} bytes, expected {TABLE_SIZE}"
     writes.insert(0, (enemizer_data.ENEMIZER_GROUPS_OFFSET, bytes(composed)))

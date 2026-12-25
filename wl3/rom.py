@@ -528,7 +528,21 @@ MUSIC_SLOTS = (
     (0x26, "extra", None),             # golf, a hole being played
     (0x2f, "extra", None),             # the golf lobby
     (0x2a, "game_over", None),         # golf lost (a 2.2 second jingle; the Game Over screen starts with it too)
+    (0x39, "boss_intro", None),        # the hidden figure shows up
+    (0x21, "map", None),               # the overworld by day
+    (0x22, "map", None),               # the overworld by night
+    (0x33, "menu", None),              # title screen
+    (0x37, "menu", None),              # treasure collection
+    (0x2e, "menu", None),              # action help
+    (0x30, "game_over", None),         # the Game Over screen, after its jingle
+    (0x34, "scene", None),             # intro
+    (0x32, "scene", None),             # the temple (the hidden figure speaks)
+    (0x2c, "scene", None),             # the music boxes play
+    (0x15, "ending", None),            # credits
+    (0x38, "ending", None),            # epilogue
+    (0x36, "ending", None),            # perfect
 )
+GAME_OVER_JINGLE_SLOT = 0x2a
 
 
 # The jingle an item picked up on the move plays (a Non-Stop chest's too),
@@ -1176,7 +1190,7 @@ class WL3PatchExtension(APPatchExtension):
         params = json.loads(raw.decode("utf-8"))
         if not params.get("enabled"):
             return rom
-        crystal = _other_rom("crystal", "Pokemon Crystal", "Pokemon Crystal (USA, Europe) (Rev 1)", log)
+        crystal = _other_rom("crystal", "Pokemon Crystal", "Pokemon Crystal (USA, Europe) (v1.0 or Rev 1)", log)
         if crystal is None:
             return rom
         rom = bytearray(rom)
@@ -2041,7 +2055,7 @@ def plan_music(world: "WL3World") -> dict:
                 # a transformation's song has to go round: one that stops would leave silence
                 if kind == "extra":
                     songs = loops
-                elif kind == "game_over":    # in a jingle's place: one that stops, if there is one
+                elif slot == GAME_OVER_JINGLE_SLOT:    # in a jingle's place: one that stops, if there is one
                     songs = [song for song in songs if song not in loops] or songs
                 else:
                     songs = loops or songs

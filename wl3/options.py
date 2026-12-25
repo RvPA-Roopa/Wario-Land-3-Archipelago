@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from Options import Toggle, Choice, Range, OptionDict, OptionSet, PerGameCommonOptions
+from Options import Toggle, Choice, Range, OptionDict, OptionSet, PerGameCommonOptions, Visibility
 
 
 # class StartingArea(Choice):
@@ -149,6 +149,9 @@ class DoorShuffle(Toggle):
     On:   Doors get shuffled across levels."""
     display_name = "Door Shuffle"
     default = 0
+    # Unfinished: not offered anywhere (yaml template, options page,
+    # spoiler) until it is done. Always off for a normal yaml.
+    visibility = Visibility.none
 
 
 class GolfParHints(Choice):

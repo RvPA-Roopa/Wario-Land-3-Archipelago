@@ -4,7 +4,8 @@ the seed has been generated: the music, Wario's colours and the
 enemies' colours.
 
 Every place a song plays (each level by day and by night, the bosses,
-the fanfares, the transformations, golf) is a row with the song it has,
+the fanfares, the transformations, golf, the overworld, the menus, the
+scenes and the ending) is a row with the song it has,
 a dropdown of the songs it can have - grouped by game - a button that
 picks another at random and one that plays it (song_preview.py). Saving writes the choices back into the
 patch; the next time the patch is opened the ROM is built with them.

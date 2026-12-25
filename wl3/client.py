@@ -95,7 +95,6 @@ ADDR_WARIO_POS    = 0xC4B5   # wWarioYPos (2 bytes) + wWarioXPos (2 bytes) — /
 ADDR_OBJECT_GROUP = 0xC0C8   # wObjectGroup (vanilla wgid 0x00-0x91 or enemizer 0x92+)
 ADDR_END_SCREEN     = 0xCED4   # wLevelEndScreen: 0=idle, 0x81–0x84=chest collecting
 ADDR_GAME_MODE = 0xC491   # wGameModeFlags:  bit 0 = MODE_GAME_CLEARED (final boss defeated)
-ADDR_CHEST_AP_KEY   = 0x2E58   # wChestAPKey (WRAM domain, bank 2 $DE58): chest-gave-key signal (1-4)
 
 # wTreasuresCollected and wUnlockedLevels are in WRAMX bank 2.
 # Use the "WRAM" domain (all 32 KB across all banks) for reliable bank-2 access.
@@ -1641,15 +1640,6 @@ class WL3Client(BizHawkClient):
             logger.debug(f"[WL3] Keyring AP {ap_id} → L{owlevel_minus1+1} (all 4 keys)")
             for color in range(4):
                 await self._set_key_bit(ctx, owlevel_minus1, color)
-            # Signal ROM to show key portrait on clear screen if a chest is active
-            try:
-                cur_end = (await read(ctx.bizhawk_ctx, [(ADDR_END_SCREEN, 1, "System Bus")]))[0][0]
-                chest_color = cur_end & 0x7F  # strip bit 7
-                if 1 <= chest_color <= 4:
-                    await write(ctx.bizhawk_ctx, [(ADDR_CHEST_AP_KEY, bytes([chest_color]), "WRAM")])
-                    logger.debug(f"[WL3] wChestAPKey={chest_color} (key portrait for chest color {chest_color})")
-            except RequestFailedError:
-                pass
 
     @staticmethod
     def _encode_msg(text: str, punctuation: bool = False) -> bytes:
