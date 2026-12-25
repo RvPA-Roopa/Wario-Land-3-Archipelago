@@ -80,13 +80,22 @@ YAML options available for the Wario Land 3 apworld. Generate a template from th
 
 ### Other Games' Music
 
-List the games you want by name, spelled exactly as above:
+List the games you want by name, spelled exactly as below. This example lists all seven; remove the ones you don't want (or don't have the ROM for):
 
 ```yaml
-other_games_music: ['Wario Land II', "Link's Awakening DX"]
+other_games_music:
+  - Wario Land II
+  - Pokemon Crystal
+  - Oracle of Ages
+  - Oracle of Seasons
+  - Link's Awakening DX
+  - Super Mario Land 2
+  - Wario Land 1
 ```
 
 The songs are copied from **your own legally obtained ROMs** of those games when your game is patched — nothing from those games is included in the apworld. A ROM is found by itself if you already have that game set up for Archipelago (with the exception of Wario Land 2, which can just be placed in your Archipelago folder with the other ROMs), or if it is in your Archipelago folder. Otherwise set its path in `host.yaml` under `wl3_options`. A game whose ROM isn't found is skipped, and its places keep their normal music.
+
+(Only the player needs the ROMs, on the device where they open their patch file. The host doesn't need any of these games to generate the seed.)
 
 ROM versions that work:
 

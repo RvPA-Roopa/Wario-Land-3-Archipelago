@@ -201,13 +201,24 @@ class OtherGamesMusic(OptionSet):
     """EXPERIMENTAL. The levels play songs from the other Game Boy/Color games you
     list here instead of their own. With more than one game listed, the
     levels are shared out between them. Replaces Music Shuffle for the levels.
-    Games: Wario Land II, Pokemon Crystal, Oracle of Ages, Oracle of Seasons,
-    Link's Awakening DX, Super Mario Land 2, Wario Land 1.
-    The songs are taken from your own ROM of each game when the game is
-    patched. The ROM is found by itself if you have it set up for another
-    Archipelago game or it is in the Archipelago folder; if not, set its
-    path in host.yaml (wl3_options). A game whose ROM is not found is
-    skipped: its levels keep their normal music."""
+    The games, spelled as they must be in the list, and the ROM each needs:
+      Wario Land II: Wario Land II (USA, Europe), the Game Boy Color release
+      Pokemon Crystal: Pokemon Crystal (USA, Europe), v1.0 or v1.1
+      Oracle of Ages: Zelda: Oracle of Ages (USA, Australia)
+      Oracle of Seasons: Zelda: Oracle of Seasons (USA, Australia)
+      Link's Awakening DX: Zelda: Link's Awakening DX (USA, Europe)
+      Super Mario Land 2: Super Mario Land 2 - 6 Golden Coins (USA, Europe)
+      Wario Land 1: Wario Land - Super Mario Land 3 (World)
+    Example with all seven:
+      ['Wario Land II', 'Pokemon Crystal', 'Oracle of Ages', 'Oracle of Seasons',
+       "Link's Awakening DX", 'Super Mario Land 2', 'Wario Land 1']
+    The songs are taken from your own legally obtained ROM of each game
+    when the game is patched. The ROM is found by itself if you have it set
+    up for another Archipelago game (with the exception of Wario Land 2,
+    which can just be placed in your Archipelago folder with the other ROMs)
+    or it is in the Archipelago folder; if not, set its path in host.yaml
+    (wl3_options). A game whose ROM is not found is skipped: its levels
+    keep their normal music."""
     display_name = "Other Games' Music"
     valid_keys = ["Wario Land II", "Pokemon Crystal", "Oracle of Ages", "Oracle of Seasons",
                   "Link's Awakening DX", "Super Mario Land 2", "Wario Land 1"]
