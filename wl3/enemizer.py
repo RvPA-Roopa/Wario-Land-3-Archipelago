@@ -22,6 +22,30 @@ from .slot_gfx_names import SLOT_GFX_NAMES
 # slot's enemy home category. Set by generate_patch_writes(grouped=...).
 _GROUPED_MODE = False
 
+# The Adjuster's enemy colours (enemy_adjust.py), set by
+# generate_patch_writes(player_palettes=..., palette_alias=...).
+# _PLAYER_PALETTES: the palette offsets the player chose colours for. An
+# enemy that has one keeps it wherever it is put, and no other enemy is
+# given it (see _own_palettes). _PALETTE_ALIAS: {an enemy's palette offset:
+# the offset to read instead}, for an enemy whose palette here is not the
+# one the Adjuster lists it under.
+_PLAYER_PALETTES: frozenset = frozenset()
+_PALETTE_ALIAS: dict = {}
+
+
+def _own_palettes(chosen: list, fixed=()) -> list:
+    """The picked enemies (not the room's own, `fixed`) with their palette
+    read where the player's colours for them are, if it has any. Uses no
+    random numbers: the enemies picked are the same with or without."""
+    if not _PALETTE_ALIAS:
+        return chosen
+    out = list(chosen)
+    for i, pkg in enumerate(out):
+        if i not in fixed and pkg.get("palette_offset") in _PALETTE_ALIAS:
+            out[i] = dict(pkg)
+            out[i]["palette_offset"] = _PALETTE_ALIAS[pkg["palette_offset"]]
+    return out
+
 # All protection / categorization is precomputed by
 # tools/build_apworld_enemizer_data.py and dumped into enemizer_data.
 # This module only needs slot composition + signature dedup + room
@@ -656,6 +680,7 @@ def _compose_random_slot(rng, palette_lookup,
         rng, fixed_slots={},
         force_throwable_slot=force_throwable_slot,
         force_throwable_slots=force_throwable_slots)
+    chosen = _own_palettes(chosen)
     slot_bytes = _emit_slot_bytes(
         chosen, [len(pkg["data_addrs"]) for pkg in chosen],
         palette_lookup, native_slots=native_slots)
@@ -702,9 +727,16 @@ def _compose_custom_slot(rng, sig: tuple, palette_lookup,
         force_throwable_slots=force_throwable_slots,
         force_electric_slot=force_electric_slot,
         avoid_vanilla_gfx_addrs=rep_vanilla_gfx_addrs)
+    chosen = _own_palettes(chosen, fixed)
     if rep_pal_offsets is not None:
         for i in range(4):
             if sig[i][0] == "U" and rep_pal_offsets[i]:
+                # the player's colours (the Adjuster): an enemy that has its
+                # own keeps them, and the room's are not handed to another
+                # enemy when they are some enemy's chosen colours
+                if chosen[i].get("palette_offset") in _PLAYER_PALETTES \
+                        or rep_pal_offsets[i] in _PLAYER_PALETTES:
+                    continue
                 chosen[i] = dict(chosen[i])
                 chosen[i]["palette_offset"] = rep_pal_offsets[i]
     # When forcing a throwable into a specific VRAM slot for solvability,
@@ -724,7 +756,8 @@ def _compose_custom_slot(rng, sig: tuple, palette_lookup,
     return slot_bytes, tuple(pkg["gfx_addr"] for pkg in chosen)
 
 
-def generate_patch_writes(rng, palette_lookup, *, grouped: bool = False
+def generate_patch_writes(rng, palette_lookup, *, grouped: bool = False,
+                          player_palettes=(), palette_alias=None
                           ) -> list[tuple[int, bytes]]:
     """Return list of (rom_offset, bytes) writes for the enemizer.
 
@@ -773,8 +806,10 @@ def generate_patch_writes(rng, palette_lookup, *, grouped: bool = False
     """
     # Set module-level grouping flag so random_pool / throwable_pool
     # can consult it without threading a kwarg through every helper.
-    global _GROUPED_MODE
+    global _GROUPED_MODE, _PLAYER_PALETTES, _PALETTE_ALIAS
     _GROUPED_MODE = bool(grouped)
+    _PLAYER_PALETTES = frozenset(player_palettes)
+    _PALETTE_ALIAS = dict(palette_alias or {})
 
     groups = enemizer_data.OBJECT_GROUPS
     wgid_to_real = enemizer_data.WGID_TO_REAL_GID

@@ -26,6 +26,18 @@ CATEGORIES = {
 }
 
 _TAGS = {
+    "wl3": {
+        "level": "01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 10 11 12 13 14 31",
+        "boss": "27 35 3a",
+        "boss_intro": "2d 39",
+        "fanfare": "23 24 28 29 2b",
+        "map": "21 22",
+        "menu": "25 2e 33 37",
+        "game_over": "2a 30",
+        "ending": "15 36 38",
+        "extra": "16 17 18 19 1a 1b 1c 1d 1e 1f 20 26 2f",
+        "scene": "2c 32 34",
+    },
     "crystal": {
         "level": "02 03 04 05 0e 0f 10 12 15 16 1a 1b 1c 21 23 25 26 28 2b 2c 2d 33 34 35 36 3c 3d "
                  "3e 41 42 43 44 45 47 48 49 4d 4f 55 56 57 63 65 66",
@@ -146,6 +158,7 @@ def level_songs(game: str, songs) -> list:
 # they last once translated (measured by playing them). The other songs of
 # those kinds, and every battle song, go round until something stops them.
 _PLAYS_ONCE = {
+    "wl3": {0x24: 4.8, 0x2a: 2.1, 0x2b: 2.0, 0x2c: 18.5, 0x32: 6.9, 0x34: 20.6, 0x39: 1.3},
     "crystal": {0x0d: 2.1},
     "ages": {0x06: 6.5, 0x10: 2.1},
     "seasons": {0x06: 6.5, 0x10: 2.1},

@@ -498,6 +498,77 @@ MUSIC_SLOTS = (
 # The jingle an item picked up on the move plays (a Non-Stop chest's too),
 # and the ROM byte with the frames the level's music waits for it
 # (ItemJingleFrames, door_key_page.asm).
+# Wario palette offsets (also read by the Adjuster, wario_adjust.py) — hand-curated list of positions in each
+# WarioXxxPal palette that contain visually-impactful colors.
+# OVERALLS_OFFSETS points at black/dark outline slots; SHIRT_OFFSETS at
+# white/highlight slots. These are the ONLY positions that demonstrably
+# affect Wario's rendered sprite — sub-palette B positions (where
+# logical "shirt yellow" and "overalls purple" live in vanilla) appear
+# to be loaded but unused by Wario's sprite tiles.
+# NOTE: This means changing "shirt" affects eye whites + gloves; changing
+# "overalls" affects the outline.
+WARIO_OVERALLS_OFFSETS = [
+    0xc806, 0xc812, 0xc826, 0xc82e, 0xc836, 0xc83e, 0xc846, 0xc84e,
+    0xc856, 0xc85a, 0xc85e, 0xc866, 0xc86e, 0xc876, 0xc87e, 0xc886,
+    0xc89e, 0xc8ae, 0xc8be, 0xc8c6, 0xc8ce, 0xc8d6, 0xc8de, 0xc8ee,
+    0xc8fe, 0xc90e, 0xc916, 0xc936, 0xc942, 0xc956, 0xc95e, 0xc96e,
+    0xc97e, 0xc996, 0xc99e, 0xc9a6, 0xc9ae, 0xc9c6, 0xc9d6, 0xc9e6,
+]
+WARIO_SHIRT_OFFSETS = [off - 4 for off in WARIO_OVERALLS_OFFSETS]
+
+
+# The enemy groups, for the Adjuster's Enemies tab (enemy_adjust.py), which
+# finds every enemy's picture and palettes by walking them: ObjectGroups is a
+# table of 4-byte entries (two pointers; the second to the group) that ends
+# where the first group, ObjectGroup0, begins.
+OBJECT_GROUPS_OFFSET      = 0x065062
+OBJECT_GROUP_0_OFFSET     = 0x0653F2
+
+# The sound driver's way in, for the Adjuster's song preview (song_preview.py),
+# which runs the driver itself: InitAudio once, a sound id (high byte,
+# low byte) in hMusicID, then HandleSound once a frame.
+# the level data the Adjuster draws its room pictures from (level_adjust.py)
+LEVEL_HEADERS_OFFSET          = 0x0C0305
+LEVEL_ROOMS_OFFSET            = 0x0C055E
+ROOM_GFX_OFFSET               = 0x0C06F0
+ROOM_BLOCK_TILES_OFFSET       = 0x0C0B4C
+ROOM_BLOCK_ATTRIBUTES_OFFSET  = 0x0C0C10
+MAIN_TILES_POINTERS_OFFSET    = 0x0C0CD4
+SPECIAL_TILES_POINTERS_OFFSET = 0x0C0D36
+ROOM_PALS_OFFSET              = 0x0C0D5A
+ROOM_PAL_CYCLES_OFFSET        = 0x0C0E90
+ANIMATED_TILES_GROUPS_OFFSET  = 0x0C0F24
+ANIMATED_TILES_GFX_OFFSET     = 0x0D0071
+LEVELS_COMMON_GFX_OFFSET      = 0x00C000
+BLOCKSET_TILES_0_OFFSET       = 0x0E2C0B
+MAIN_TILES_0_OFFSET           = 0x144000
+SPECIAL_TILES_0_OFFSET        = 0x138000
+LEVEL_PALETTES_OFFSET         = 0x0CC000
+# the overworld map the Adjuster draws (overworld_adjust.py)
+OVERWORLD_PALETTES_OFFSET       = 0x084000
+OVERWORLD_NORTH_TILEMAP_OFFSET  = 0x085BEF
+OVERWORLD_NORTH_ATTRMAP_OFFSET  = 0x085D79
+OVERWORLD_WEST_TILEMAP_OFFSET   = 0x085F07
+OVERWORLD_WEST_ATTRMAP_OFFSET   = 0x0860FF
+OVERWORLD_SOUTH_TILEMAP_OFFSET  = 0x086292
+OVERWORLD_SOUTH_ATTRMAP_OFFSET  = 0x086417
+OVERWORLD_EAST_TILEMAP_OFFSET   = 0x086546
+OVERWORLD_EAST_ATTRMAP_OFFSET   = 0x086700
+OVERWORLD_NORTH_GFX_OFFSET      = 0x088000
+OVERWORLD_WEST_GFX_OFFSET       = 0x088D13
+OVERWORLD_COMMON_GFX_OFFSET     = 0x08A15C
+OVERWORLD_SOUTH_GFX_OFFSET      = 0x08C000
+OVERWORLD_EAST_GFX_OFFSET       = 0x08D363
+# by side: North, West, South, East
+OVERWORLD_MAP_OFFSETS = [(OVERWORLD_NORTH_TILEMAP_OFFSET, OVERWORLD_NORTH_ATTRMAP_OFFSET),
+                         (OVERWORLD_WEST_TILEMAP_OFFSET, OVERWORLD_WEST_ATTRMAP_OFFSET),
+                         (OVERWORLD_SOUTH_TILEMAP_OFFSET, OVERWORLD_SOUTH_ATTRMAP_OFFSET),
+                         (OVERWORLD_EAST_TILEMAP_OFFSET, OVERWORLD_EAST_ATTRMAP_OFFSET)]
+OVERWORLD_GFX_OFFSETS = [OVERWORLD_NORTH_GFX_OFFSET, OVERWORLD_WEST_GFX_OFFSET,
+                         OVERWORLD_SOUTH_GFX_OFFSET, OVERWORLD_EAST_GFX_OFFSET]
+INIT_AUDIO_ADDR           = 0x0010DC
+HANDLE_SOUND_ADDR         = 0x000298
+MUSIC_ID_HRAM             = 0x00FFB1
 ITEM_JINGLE_SLOT          = 0x2b
 ITEM_JINGLE_FRAMES_OFFSET = 0x059C47
 
@@ -782,7 +853,22 @@ def _give_level_songs(rom: bytearray, level: int, day, night, sound, name, game:
     """Give a level its day and its night song, and the pause menu's sign
     their names. sound(song) -> its sound id, or None if it cannot be had:
     then the other song plays day and night; with neither the level keeps
-    its music. name(song) -> the song's name."""
+    its music. name(song) -> the song's name.
+    day or night None (the Adjuster: the two halves from different games):
+    only the other half is given, and the None half is left as it is."""
+    dst = LEVEL_MUSIC_OFFSET + 16 * level
+    if day is None or night is None:
+        song = night if day is None else day
+        sound_id = sound(song) if song is not None else None
+        if sound_id is None:
+            return
+        half = _build_level_music_table([(sound_id, sound_id)])
+        if day is None:
+            rom[dst + 8:dst + 16] = half[8:]
+        else:
+            rom[dst:dst + 8] = half[:8]
+        _write_song_title(rom, level, name(song), game, night=day is None)
+        return
     ids = {song: sound(song) for song in (day, night)}
     if ids[day] is None:
         day = night
@@ -790,7 +876,6 @@ def _give_level_songs(rom: bytearray, level: int, day, night, sound, name, game:
         night = day
     if ids[day] is None:
         return
-    dst = LEVEL_MUSIC_OFFSET + 16 * level
     rom[dst:dst + 16] = _build_level_music_table([(ids[day], ids[night])])
     _write_song_title(rom, level, name(day), game)
     _write_song_title(rom, level, name(night), game, night=True)
@@ -808,6 +893,23 @@ def _build_level_music_table(pairs) -> bytes:
             out.append(night_id & 0xFF)
             out.append(0x00)
     return bytes(out)
+
+
+def _other_rom(game: str, title: str, rom_name: str, log):
+    """The player's ROM of another game, for its music step: the bytes, or
+    None (with a warning) if there is none. Found by rom_finder.py: the file
+    set under wl3_options, or the one another Archipelago world is set up
+    with, or one in the Archipelago folder."""
+    from . import rom_finder
+    data = rom_finder.read(game)
+    if data is None:
+        wrong = rom_finder.set_but_wrong(game)
+        if wrong:
+            log.warning("%s Music: %s (host.yaml, wl3_options: %s) is not the %s ROM.",
+                        title, wrong, rom_finder.SETTINGS[game], rom_name)
+        log.warning("%s Music: no %s ROM found (host.yaml, or the Archipelago folder). "
+                    "Its places keep their music.", title, rom_name)
+    return data
 
 
 class WL3ProcedurePatch(APProcedurePatch, APTokenMixin):
@@ -836,6 +938,9 @@ class WL3ProcedurePatch(APProcedurePatch, APTokenMixin):
         # color-consistent with the vanilla rooms. enemizer_params.json
         # is only included in the .apwl3 if the Enemizer option is on.
         ("apply_enemizer",        ["enemizer_params.json", "palette_params.json"]),
+        # Wario Land 3's own songs in other places (the Adjuster's choice).
+        # First of the music steps: it reads the songs before any is replaced.
+        ("apply_wl3_music",       ["wl3_music.json"]),
         # Wario Land II music: only does anything with the option on and a
         # WL2 ROM set in host.yaml (wl3_options.wl2_rom_file).
         ("apply_wl2_music",       ["wl2_music.json"]),
@@ -926,6 +1031,58 @@ class WL3PatchExtension(APPatchExtension):
         return bytes(rom)
 
     @staticmethod
+    def apply_wl3_music(caller, rom: bytes, params_filename: str) -> bytes:
+        """Wario Land 3's own songs in places other than their own (chosen
+        in the Adjuster): levels [level, day, night] and slots [slot, song],
+        a song being its sound id. A slot's own song that a level is given
+        gets a sound id of its own first, so the level keeps it whatever
+        the slot is given by this or a later step."""
+        import json
+        from .wl3_music import SONG_NAMES
+        try:
+            raw = caller.get_file(params_filename)
+        except KeyError:
+            return rom
+        if not raw:
+            return rom
+        params = json.loads(raw.decode("utf-8"))
+        if not params.get("enabled"):
+            return rom
+        rom = bytearray(rom)
+        before = bytes(rom)                    # the songs as they are now
+        slot_ids = {slot for slot, _kind, _longest in MUSIC_SLOTS}
+        copies: dict = {}                      # a slot's song -> its own sound id
+
+        def header(sound_id: int) -> bytes:
+            at = SOUND_HEADERS_OFFSET + 8 * (sound_id - 1)
+            return before[at:at + 8]
+
+        def sound(song):
+            if song not in slot_ids:
+                return song
+            if song not in copies:
+                filler = header(1)
+                for candidate in range(0xff, CONVERTED_FIRST_MUSIC_ID - 1, -1):   # a level's song is one byte
+                    at = SOUND_HEADERS_OFFSET + 8 * (candidate - 1)
+                    if bytes(rom[at:at + 8]) == filler:
+                        rom[at:at + 8] = header(song)
+                        copies[song] = candidate
+                        break
+                else:
+                    return None
+            return copies[song]
+
+        for level, _game, day, night in _level_rows(params):
+            _give_level_songs(rom, level, day, night, sound,
+                              lambda song: SONG_NAMES.get(song, "Song %d" % song), "Wario Land 3")
+        for slot, song in params.get("slots", []):
+            dst = SOUND_HEADERS_OFFSET + 8 * (slot - 1)
+            rom[dst:dst + 8] = header(song)
+            if slot == ITEM_JINGLE_SLOT and params.get("jingle_frames"):
+                rom[ITEM_JINGLE_FRAMES_OFFSET] = max(1, min(255, int(params["jingle_frames"])))
+        return bytes(rom)
+
+    @staticmethod
     def apply_wl2_music(caller, rom: bytes, params_filename: str) -> bytes:
         """Wario Land II Music option: copy WL2's music banks from the
         player's own WL2 ROM and give the levels the songs the seed chose.
@@ -940,18 +1097,8 @@ class WL3PatchExtension(APPatchExtension):
         params = json.loads(raw.decode("utf-8"))
         if not params.get("enabled"):
             return rom
-        opts = get_settings().wl3_options
-        path = opts.get("wl2_rom_file", "") if isinstance(opts, dict) else getattr(opts, "wl2_rom_file", "")
-        path = str(path or "")
-        if not path or not os.path.isfile(path):
-            log.warning("Wario Land II Music: no WL2 ROM set (host.yaml, wl3_options: "
-                        "wl2_rom_file). The levels keep Wario Land 3's music.")
-            return rom
-        with open(path, "rb") as f:
-            wl2 = f.read()
-        if hashlib.sha1(wl2).hexdigest() != WL2_ROM_SHA1:
-            log.warning("Wario Land II Music: %s is not the Wario Land II (USA, Europe) "
-                        "Game Boy Color ROM. The levels keep Wario Land 3's music.", path)
+        wl2 = _other_rom("wl2", "Wario Land II", "Wario Land II (USA, Europe) Game Boy Color", log)
+        if wl2 is None:
             return rom
         rom = bytearray(rom)
         # the three music banks, unchanged
@@ -990,18 +1137,8 @@ class WL3PatchExtension(APPatchExtension):
         params = json.loads(raw.decode("utf-8"))
         if not params.get("enabled"):
             return rom
-        opts = get_settings().wl3_options
-        path = opts.get("crystal_rom_file", "") if isinstance(opts, dict) else getattr(opts, "crystal_rom_file", "")
-        path = str(path or "")
-        if not path or not os.path.isfile(path):
-            log.warning("Pokemon Crystal Music: no Crystal ROM set (host.yaml, wl3_options: "
-                        "crystal_rom_file). The levels keep their music.")
-            return rom
-        with open(path, "rb") as f:
-            crystal = f.read()
-        if hashlib.sha1(crystal).hexdigest() != cm.CRYSTAL_ROM_SHA1:
-            log.warning("Pokemon Crystal Music: %s is not Pokemon Crystal (USA, Europe) "
-                        "(Rev 1). The levels keep their music.", path)
+        crystal = _other_rom("crystal", "Pokemon Crystal", "Pokemon Crystal (USA, Europe) (Rev 1)", log)
+        if crystal is None:
             return rom
         rom = bytearray(rom)
         # Crystal's waveforms, into the spare waveform slots its songs are written for
@@ -1050,27 +1187,12 @@ class WL3PatchExtension(APPatchExtension):
         params = json.loads(raw.decode("utf-8"))
         if not params.get("enabled"):
             return rom
-        opts = get_settings().wl3_options
         roms: dict = {}                # game -> (ROM bytes, song table address) or None
 
         def game_rom(game: str):
             if game not in roms:
-                roms[game] = None
-                key = "oracle_%s_rom_file" % game
-                path = opts.get(key, "") if isinstance(opts, dict) else getattr(opts, key, "")
-                path = str(path or "")
-                if not path or not os.path.isfile(path):
-                    log.warning("Oracle Music: no Oracle of %s ROM set (host.yaml, wl3_options: "
-                                "%s). Its levels keep their music.", game.capitalize(), key)
-                else:
-                    with open(path, "rb") as f:
-                        data = f.read()
-                    found = om.GAMES.get(hashlib.sha1(data).hexdigest())
-                    if found is None or game not in found[0].lower():
-                        log.warning("Oracle Music: %s is not Oracle of %s (USA, Australia). "
-                                    "Its levels keep their music.", path, game.capitalize())
-                    else:
-                        roms[game] = (data, found[1])
+                data = _other_rom(game, "Oracle", "Oracle of %s (USA, Australia)" % game.capitalize(), log)
+                roms[game] = None if data is None else (data, om.GAMES[hashlib.sha1(data).hexdigest()][1])
             return roms[game]
 
         rom = bytearray(rom)
@@ -1121,18 +1243,8 @@ class WL3PatchExtension(APPatchExtension):
         params = json.loads(raw.decode("utf-8"))
         if not params.get("enabled"):
             return rom
-        opts = get_settings().wl3_options
-        path = opts.get("ladx_rom_file", "") if isinstance(opts, dict) else getattr(opts, "ladx_rom_file", "")
-        path = str(path or "")
-        if not path or not os.path.isfile(path):
-            log.warning("Link's Awakening Music: no Link's Awakening DX ROM set (host.yaml, "
-                        "wl3_options: ladx_rom_file). The levels keep their music.")
-            return rom
-        with open(path, "rb") as f:
-            ladx = f.read()
-        if not lm.is_ladx(ladx):
-            log.warning("Link's Awakening Music: %s is not Link's Awakening DX. "
-                        "The levels keep their music.", path)
+        ladx = _other_rom("ladx", "Link's Awakening", "Link's Awakening DX", log)
+        if ladx is None:
             return rom
         rom = bytearray(rom)
         placed: dict = {}              # Link's Awakening song -> WL3 sound id
@@ -1177,18 +1289,8 @@ class WL3PatchExtension(APPatchExtension):
         params = json.loads(raw.decode("utf-8"))
         if not params.get("enabled"):
             return rom
-        opts = get_settings().wl3_options
-        path = opts.get("sml2_rom_file", "") if isinstance(opts, dict) else getattr(opts, "sml2_rom_file", "")
-        path = str(path or "")
-        if not path or not os.path.isfile(path):
-            log.warning("Super Mario Land 2 Music: no Super Mario Land 2 ROM set (host.yaml, "
-                        "wl3_options: sml2_rom_file). The levels keep their music.")
-            return rom
-        with open(path, "rb") as f:
-            ladx = f.read()
-        if not lm.is_sml2(ladx):
-            log.warning("Super Mario Land 2 Music: %s is not Super Mario Land 2. "
-                        "The levels keep their music.", path)
+        ladx = _other_rom("sml2", "Super Mario Land 2", "Super Mario Land 2", log)
+        if ladx is None:
             return rom
         rom = bytearray(rom)
         placed: dict = {}              # Super Mario Land 2 song -> WL3 sound id
@@ -1233,18 +1335,8 @@ class WL3PatchExtension(APPatchExtension):
         params = json.loads(raw.decode("utf-8"))
         if not params.get("enabled"):
             return rom
-        opts = get_settings().wl3_options
-        path = opts.get("wl1_rom_file", "") if isinstance(opts, dict) else getattr(opts, "wl1_rom_file", "")
-        path = str(path or "")
-        if not path or not os.path.isfile(path):
-            log.warning("Wario Land 1 Music: no Wario Land: Super Mario Land 3 ROM set (host.yaml, "
-                        "wl3_options: wl1_rom_file). The levels keep their music.")
-            return rom
-        with open(path, "rb") as f:
-            ladx = f.read()
-        if not lm.is_wl1(ladx):
-            log.warning("Wario Land 1 Music: %s is not Wario Land: Super Mario Land 3. "
-                        "The levels keep their music.", path)
+        ladx = _other_rom("wl1", "Wario Land 1", "Wario Land: Super Mario Land 3", log)
+        if ladx is None:
             return rom
         rom = bytearray(rom)
         from .ladx_music import wl3_pitch_table
@@ -1302,10 +1394,35 @@ class WL3PatchExtension(APPatchExtension):
         # is also on. Mirrors apply_palette_shuffle's enemy loop using
         # the same per-entry seeds so colors match.
         palette_overrides: dict[int, bytes] = {}
+        pp_raw = caller.get_file(palette_params_filename)
+        pp = json.loads(pp_raw.decode("utf-8")) if pp_raw else {}
+        # The Adjuster's own enemy colours (enemy_adjust.py), already in the
+        # rom at every copy of those enemies' palettes. The enemizer is told
+        # which palettes they are, so that an enemy the player recoloured
+        # keeps its colours wherever it is put and no other enemy gets them.
+        player_palettes = {offset for offset, _data in pp.get("enemy_custom", [])}
+        palette_alias: dict = {}
+        if player_palettes:
+            try:
+                from . import enemy_adjust as _ea
+                by_sheet: dict = {}
+                for entry in _ea.survey(bytes(rom)):
+                    for part in entry.parts:
+                        by_sheet.setdefault(part.key[:2], []).append(part)
+                # an enemy in two colour schemes: the Adjuster's entry for it
+                # is the commoner one. Where the enemizer's own palette for
+                # the enemy is the other, the chosen colours are read instead.
+                for parts in by_sheet.values():
+                    main = max(parts, key=lambda part: len(part.offsets))
+                    if main.offsets[0] not in player_palettes:
+                        continue
+                    for part in parts:
+                        if part is not main and part.offsets[0] not in player_palettes:
+                            palette_alias.update({offset: main.offsets[0] for offset in part.offsets})
+            except Exception:              # the groups not where expected: no aliases
+                palette_alias = {}
         if params.get("use_palette_overrides"):
-            pp_raw = caller.get_file(palette_params_filename)
             if pp_raw:
-                pp = json.loads(pp_raw.decode("utf-8"))
                 for entry in pp.get("enemy", []):
                     rng = _random.Random(entry["seed"])
                     base = entry["offset"]
@@ -1313,6 +1430,10 @@ class WL3PatchExtension(APPatchExtension):
                         sub = base + i * 8
                         src = bytes(rom[sub:sub + 8])  # hacked offset
                         palette_overrides[sub] = _recolor_palette(src, rng.random)
+                # the Adjuster's own colours are in the rom already
+                # (apply_palette_shuffle): they are not shuffled again
+                for offset, _data in pp.get("enemy_custom", []):
+                    palette_overrides.pop(offset, None)
 
         def palette_lookup(off: int) -> bytes:
             ov = palette_overrides.get(off)
@@ -1326,7 +1447,8 @@ class WL3PatchExtension(APPatchExtension):
         mode = int(params.get("mode", 1))   # default 1=full for old params.json
         grouped = (mode == 2)
         for off, data in _enemizer.generate_patch_writes(
-                rng, palette_lookup, grouped=grouped):
+                rng, palette_lookup, grouped=grouped,
+                player_palettes=player_palettes, palette_alias=palette_alias):
             rom[off:off + len(data)] = data
 
         # (Enemizer room map dump moved out of patch — the client's
@@ -1360,6 +1482,25 @@ class WL3PatchExtension(APPatchExtension):
                 result.extend(_recolor_palette(chunk, rng.random))
             rom[offset:offset + len(result)] = bytes(result)
 
+        # A few bosses write their palettes again from a copy in their own
+        # code during the fight (enemy_adjust.py, Enemy.extra): the copy
+        # follows the shuffle, or the boss goes back to the game's colours.
+        if params.get("enemy"):
+            try:
+                from . import enemy_adjust as _ea
+                for entry in _ea.survey(bytes(rom)):
+                    for part in entry.parts:
+                        for offset in part.extra:
+                            rom[offset:offset + 8] = rom[part.offsets[0]:part.offsets[0] + 8]
+            except Exception:              # the groups not where expected: left as they are
+                pass
+
+        # the Adjuster's own colours for single enemy palettes
+        # (enemy_adjust.py): [offset, 8 bytes as hex], over whatever the
+        # shuffle made of them
+        for offset, data in params.get("enemy_custom", []):
+            rom[offset:offset + 8] = bytes.fromhex(data)
+
         # level_bg + overworld_bg share the exact same per-entry shape, so
         # process them in one loop. Each entry: offset, length, group_hue,
         # optional "source" ("vanilla" default; "rom" when the entry's
@@ -1386,6 +1527,24 @@ class WL3PatchExtension(APPatchExtension):
                                                    sat_mul=sat_mul,
                                                    val_mul=val_mul))
                 rom[offset:offset + len(result)] = bytes(result)
+
+        # the Adjuster's own look for a side of the overworld map
+        # (overworld_adjust.py): [side, look, hue, saturation, brightness],
+        # made from the seed's colours as they are in the rom by now, or
+        # from the game's own
+        if params.get("overworld_custom"):
+            from . import overworld_adjust as _oa
+            for side, *choice in params["overworld_custom"]:
+                for offset, data in _oa.side_blocks(rom, vanilla, side, choice).items():
+                    rom[offset:offset + len(data)] = data
+
+        # the Adjuster's own tints for a level (level_adjust.py): [level,
+        # night, hue, saturation, brightness, [its 64-byte room palettes]],
+        # in place of what the shuffle made of those palettes
+        for _level, _night, hue, sat_mul, val_mul, offsets in params.get("level_custom", []):
+            for offset in offsets:
+                rom[offset:offset + 64] = _recolor_palette(vanilla[offset:offset + 64], None,
+                                                           fixed_hue_rotate=hue, sat_mul=sat_mul, val_mul=val_mul)
 
         return bytes(rom)
 
@@ -2822,24 +2981,6 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
     patch.write_file("palette_params.json",
                      _json.dumps(palette_params).encode("utf-8"))
 
-    # Wario palette offsets — hand-curated list of positions in each
-    # WarioXxxPal palette that contain visually-impactful colors.
-    # OVERALLS_OFFSETS points at black/dark outline slots; SHIRT_OFFSETS at
-    # white/highlight slots. These are the ONLY positions that demonstrably
-    # affect Wario's rendered sprite — sub-palette B positions (where
-    # logical "shirt yellow" and "overalls purple" live in vanilla) appear
-    # to be loaded but unused by Wario's sprite tiles.
-    # NOTE: This means changing "shirt" affects eye whites + gloves; changing
-    # "overalls" affects the outline.
-    WARIO_OVERALLS_OFFSETS = [
-        0xc806, 0xc812, 0xc826, 0xc82e, 0xc836, 0xc83e, 0xc846, 0xc84e,
-        0xc856, 0xc85a, 0xc85e, 0xc866, 0xc86e, 0xc876, 0xc87e, 0xc886,
-        0xc89e, 0xc8ae, 0xc8be, 0xc8c6, 0xc8ce, 0xc8d6, 0xc8de, 0xc8ee,
-        0xc8fe, 0xc90e, 0xc916, 0xc936, 0xc942, 0xc956, 0xc95e, 0xc96e,
-        0xc97e, 0xc996, 0xc99e, 0xc9a6, 0xc9ae, 0xc9c6, 0xc9d6, 0xc9e6,
-    ]
-    WARIO_SHIRT_OFFSETS = [off - 4 for off in WARIO_OVERALLS_OFFSETS]
-
     def _hex_to_gbc_bytes(s):
         """Parse #RRGGBB / RRGGBB / #RGB / RGB into 2 bytes of GBC BGR555,
         snapping each 8-bit channel to the nearest 5-bit value. Returns None
@@ -2991,6 +3132,10 @@ def write_tokens(world: "WL3World", patch: WL3ProcedurePatch) -> None:
     plan = getattr(world, "music_plan", None) or plan_music(world)
     for name in ("wl2", "crystal", "oracle", "ladx", "sml2", "wl1"):
         patch.write_file(name + "_music.json", _json.dumps(plan[name]).encode("utf-8"))
+    # Wario Land 3's own songs in other places: none by the seed, the
+    # Adjuster fills this in (apply_wl3_music).
+    patch.write_file("wl3_music.json", _json.dumps(
+        {"enabled": False, "levels": [], "slots": [], "jingle_frames": 0}).encode("utf-8"))
     # The seed's logic settings, for the offline debug tool's Logic page.
     patch.write_file("logic.json", _json.dumps(world.logic_settings()).encode("utf-8"))
 

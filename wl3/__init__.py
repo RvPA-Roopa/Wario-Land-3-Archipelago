@@ -163,7 +163,8 @@ class WL3Settings(ap_settings.Group):
 
     class WL2RomFile(ap_settings.UserFilePath):
         """Optional: your Wario Land II (USA, Europe) Game Boy Color ROM,
-        for the Wario Land II Music option. Empty: that option does nothing."""
+        for the Wario Land II Music option. Empty: the ROM is looked for among the
+        other Archipelago games' ROMs in host.yaml and in the Archipelago folder."""
         required = False
         description = "Wario Land II ROM File (optional)"
         md5s = []
@@ -171,42 +172,48 @@ class WL3Settings(ap_settings.Group):
     rom_file:  RomFile = RomFile(RomFile.copy_to)
     class CrystalRomFile(ap_settings.UserFilePath):
         """Optional: your Pokemon Crystal (USA, Europe) (Rev 1) ROM, for the
-        Pokemon Crystal Music option. Empty: that option does nothing."""
+        Pokemon Crystal Music option. Empty: the ROM is looked for among the
+        other Archipelago games' ROMs in host.yaml and in the Archipelago folder."""
         required = False
         description = "Pokemon Crystal ROM File (optional)"
         md5s = []
 
     class OracleAgesRomFile(ap_settings.UserFilePath):
         """Optional: your Zelda: Oracle of Ages (USA, Australia) ROM, for the
-        Oracle of Ages Music option. Empty: that option does nothing."""
+        Oracle of Ages Music option. Empty: the ROM is looked for among the
+        other Archipelago games' ROMs in host.yaml and in the Archipelago folder."""
         required = False
         description = "Oracle of Ages ROM File (optional)"
         md5s = []
 
     class OracleSeasonsRomFile(ap_settings.UserFilePath):
         """Optional: your Zelda: Oracle of Seasons (USA, Australia) ROM, for
-        the Oracle of Seasons Music option. Empty: that option does nothing."""
+        the Oracle of Seasons Music option. Empty: the ROM is looked for among the
+        other Archipelago games' ROMs in host.yaml and in the Archipelago folder."""
         required = False
         description = "Oracle of Seasons ROM File (optional)"
         md5s = []
 
     class LadxRomFile(ap_settings.UserFilePath):
         """Optional: your Zelda: Link's Awakening DX ROM, for the Link's
-        Awakening Music option. Empty: that option does nothing."""
+        Awakening Music option. Empty: the ROM is looked for among the
+        other Archipelago games' ROMs in host.yaml and in the Archipelago folder."""
         required = False
         description = "Link's Awakening DX ROM File (optional)"
         md5s = []
 
     class Sml2RomFile(ap_settings.UserFilePath):
         """Optional: your Super Mario Land 2: 6 Golden Coins ROM, for the
-        Super Mario Land 2 Music option. Empty: that option does nothing."""
+        Super Mario Land 2 Music option. Empty: the ROM is looked for among the
+        other Archipelago games' ROMs in host.yaml and in the Archipelago folder."""
         required = False
         description = "Super Mario Land 2 ROM File (optional)"
         md5s = []
 
     class Wl1RomFile(ap_settings.UserFilePath):
         """Optional: your Wario Land: Super Mario Land 3 ROM, for the Wario
-        Land 1 Music option. Empty: that option does nothing."""
+        Land 1 Music option. Empty: the ROM is looked for among the
+        other Archipelago games' ROMs in host.yaml and in the Archipelago folder."""
         required = False
         description = "Wario Land: Super Mario Land 3 ROM File (optional)"
         md5s = []
@@ -270,6 +277,42 @@ def _tracker_wario_marker(index: int, data: Any) -> Any:
         if x0 <= x < x1 and y0 <= y - 1 < y1:           # (y: his feet, the row under him)
             return px + x - x0, py + y - y0 - WARIO_MARKER_RISE, icon
     return None
+
+
+def _launch_adjuster(*args) -> None:
+    """Launcher: the Wario Land 3 Adjuster, in a process of its own (it is
+    a tkinter window, and the Launcher is not)."""
+    from .adjuster import main
+    try:
+        from worlds.LauncherComponents import launch as launch_component
+    except ImportError:                 # Archipelago before 0.6.0
+        from worlds.LauncherComponents import launch_subprocess as launch_component
+    launch_component(main, name="Wario Land 3 Adjuster", args=args)
+
+
+def _add_launcher_components() -> None:
+    try:
+        from worlds.LauncherComponents import Component, Type, components
+    except ImportError:
+        return
+    if any(c.display_name == "Wario Land 3 Adjuster" for c in components):
+        return
+    kwargs = {"func": _launch_adjuster, "component_type": Type.ADJUSTER}
+    try:                                # its picture in the Launcher's list (the gold music box)
+        from worlds.LauncherComponents import icon_paths
+        icon_paths["wl3_adjuster"] = "ap:%s/data/adjuster_icon.png" % __name__
+        kwargs["icon"] = "wl3_adjuster"
+    except ImportError:
+        pass
+    try:
+        components.append(Component("Wario Land 3 Adjuster", description=
+                                    "Choose the songs of a Wario Land 3 patch (.apwl3) after generation.",
+                                    **kwargs))
+    except TypeError:                   # no description yet in this Archipelago
+        components.append(Component("Wario Land 3 Adjuster", **kwargs))
+
+
+_add_launcher_components()
 
 
 class WL3World(World):
