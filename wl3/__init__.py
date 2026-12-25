@@ -381,6 +381,7 @@ class WL3World(World):
         "Shop slots" : {name for name in SHOP_LOCATION_TABLE.keys()},
         "Coin Blocks": {name for name in COIN_BLOCK_LOCATION_TABLE.keys()},
         "Colored Coin Blocks": {name for name in COIN_BLOCK_LOCATION_TABLE.keys()},
+        "Signs": {name for name in DOOR_SIGN_LOCATION_TABLE.keys()},
         "Door Signs": {name for name in DOOR_SIGN_LOCATION_TABLE.keys()},
     }
 
