@@ -1409,7 +1409,8 @@ class WL3World(World):
     # in the patch for the offline tool).
     LOGIC_OPTION_NAMES = ("combined_items", "difficulty", "minor_glitches", "enemizer", "key_shuffle",
                           "bigcoinsanity", "coin_blocksanity", "boss_defeats", "shopsanity", "locked_doors",
-                          "victory_condition", "bosses_required", "music_boxes_required")
+                          "victory_condition", "bosses_required", "music_boxes_required",
+                          "hidden_passages_revealed")
 
     def logic_settings(self) -> Dict[str, Any]:
         return {

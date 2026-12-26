@@ -147,6 +147,9 @@ def _has(item):
     return lambda s, p: has(item, s, p)
 
 def add_rule(location_dict, rule_id, *fns) -> None:
+    fns = [f for f in fns if f is not None]
+    if not fns:
+        return  # None = nothing extra to require
     new = _o(*fns)
     if isinstance(location_dict, list):
         existing = location_dict[rule_id]
@@ -155,7 +158,7 @@ def add_rule(location_dict, rule_id, *fns) -> None:
     location_dict[rule_id] = new if existing is None else _c(existing, new)
 
 #Function for places in the rules where we can't use None
-def no_requirements(): return _c() #all() of nothing returns true
+def no_requirements(s, p): return True
 
 # In-level change rule helpers
 has_storm_pouch  = _o(_has("Storm Pouch"), _c(_has("Pouch"), _has("Eye of the Storm")))
@@ -197,7 +200,11 @@ COIN_6 = 5
 COIN_7 = 6
 COIN_8 = 7
 
-ITEM_LABELS = [GREY, RED, GREEN, BLUE, COIN_1, COIN_2, COIN_3, COIN_4, COIN_5, COIN_6, COIN_7, COIN_8, "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O"]
+ITEM_LABELS = [GREY, RED, GREEN, BLUE, COIN_1, COIN_2, COIN_3, COIN_4, COIN_5, COIN_6, COIN_7, COIN_8, "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O",
+               "Wormwould", "Shoot", "Scowler", "Jamano", "Muddee", "Anonster", "Wolfenboss", "Pesce", "Doll Boy", "Yellow Belly"]
+
+# Optional sections inside TRANSFORMATION_RULES and DOOR_RULES, in the order they are checked
+RULE_SECTION_ORDER = ["Hard Logic", "Other Knowledge Check Logic", "Hidden Passages", "All Glitches", "Easy Glitches"]
 
 CHEST_RULES: dict = {
     "Out of the Woods": [
@@ -2742,227 +2749,45 @@ def set_rules(world: "WL3World") -> None:
         chest_logic["Beneath the Waves"][GREEN] = _c(_o(has_flippers_1,_has("Flat Form")),_o(has_grab_1,_has("Yarn Form"),_c(_has("Flat Form"),_has("Spiked Helmet"))))
         chest_logic["Beneath the Waves"][BLUE] = _c(_o(has_flippers_1,_has("Flat Form")),_o(has_grab_1,_has("Fat Form")))
 
-    #If there's an easier way to write these loops my half-asleep brain can't think of it
+    # The rule tables hold a level's normal rules plus optional sections
+    # ("Hard Logic", "All Glitches", ...) that can nest inside each other.
+    # A section is used when the player's options turn it on. The most
+    # specific section is applied first, and the first rule applied to a
+    # location is the only one used.
+    active_sections = set()
+    if difficulty >= hard_logic:
+        active_sections.add("Hard Logic")
+    if difficulty >= knowledge_checks:
+        active_sections.add("Other Knowledge Check Logic")
+    if hidden_passages:
+        active_sections.add("Hidden Passages")
+    if glitches >= all_glitches:
+        active_sections.add("All Glitches")
+    if glitches >= easy_glitches:
+        active_sections.add("Easy Glitches")
+
+    def apply_rule_table(table: dict) -> None:
+        already_changed = set()
+
+        def walk(level, section):
+            for name in RULE_SECTION_ORDER:
+                if name in active_sections and name in section:
+                    walk(level, section[name])
+            for category, items in section.items():
+                if category not in full_logic:
+                    continue
+                for item, rule in items.items():
+                    if item in ITEM_LABELS and (level, category, item) not in already_changed:
+                        add_rule(full_logic[category][level], item, rule)
+                        already_changed.add((level, category, item))
+
+        for level, section in table.items():
+            walk(level, section)
+
     if world.options.enemizer:
-        already_changed = set()
-        for level in TRANSFORMATION_RULES:
-            if difficulty >= hard_logic and "Hard Logic" in TRANSFORMATION_RULES[level]:
-                if glitches >= all_glitches and "All Glitches" in TRANSFORMATION_RULES[level]["Hard Logic"]:
-                    for category, item in TRANSFORMATION_RULES[level]["Hard Logic"]["All Glitches"]:
-                        if (level, category, item) in already_changed:
-                            continue
-                        rule = TRANSFORMATION_RULES[level]["Hard Logic"]["All Glitches"][category][item]
-                        if item in ITEM_LABELS:
-                            add_rule(full_logic[category][level], item, rule)
-                if glitches >= easy_glitches and "Easy Glitches" in TRANSFORMATION_RULES[level]["Hard Logic"]:
-                    for category, item in TRANSFORMATION_RULES[level]["Hard Logic"]["Easy Glitches"]:
-                        if (level, category, item) in already_changed:
-                            continue
-                        rule = TRANSFORMATION_RULES[level]["Hard Logic"]["Easy Glitches"][category][item]
-                        if item in ITEM_LABELS:
-                            add_rule(full_logic[category][level], item, rule)
-            if difficulty >= knowledge_checks and "Other Knowledge Check Logic" in TRANSFORMATION_RULES[level]:
-                if glitches >= all_glitches and "All Glitches" in TRANSFORMATION_RULES[level]["Other Knowledge Check Logic"]:
-                    for category, item in TRANSFORMATION_RULES[level]["Other Knowledge Check Logic"]["All Glitches"]:
-                        if (level, category, item) in already_changed:
-                            continue
-                        rule = TRANSFORMATION_RULES[level]["Other Knowledge Check Logic"]["All Glitches"][category][item]
-                        if item in ITEM_LABELS:
-                            add_rule(full_logic[category][level], item, rule)
-                if glitches >= easy_glitches and "Easy Glitches" in TRANSFORMATION_RULES[level]["Other Knowledge Check Logic"]:
-                    for category, item in TRANSFORMATION_RULES[level]["Other Knowledge Check Logic"]["Easy Glitches"]:
-                        if (level, category, item) in already_changed:
-                            continue
-                        rule = TRANSFORMATION_RULES[level]["Other Knowledge Check Logic"]["Easy Glitches"][category][item]
-                        if item in ITEM_LABELS:
-                            add_rule(full_logic[category][level], item, rule)
-            if hidden_passages and "Hidden Passages" in TRANSFORMATION_RULES[level]:
-                if glitches >= all_glitches and "All Glitches" in TRANSFORMATION_RULES[level]["Hidden Passages"]:
-                    for category, item in TRANSFORMATION_RULES[level]["Hidden Passages"]["All Glitches"]:
-                        if (level, category, item) in already_changed:
-                            continue
-                        rule = TRANSFORMATION_RULES[level]["Hidden Passages"]["All Glitches"][category][item]
-                        if item in ITEM_LABELS:
-                            add_rule(full_logic[category][level], item, rule)
-                if glitches >= easy_glitches and "Easy Glitches" in TRANSFORMATION_RULES[level]["Hidden Passages"]:
-                    for category, item in TRANSFORMATION_RULES[level]["Hidden Passages"]["Easy Glitches"]:
-                        if (level, category, item) in already_changed:
-                            continue
-                        rule = TRANSFORMATION_RULES[level]["Hidden Passages"]["Easy Glitches"][category][item]
-                        if item in ITEM_LABELS:
-                            add_rule(full_logic[category][level], item, rule)
-            if glitches >= all_glitches and "All Glitches" in TRANSFORMATION_RULES[level]:
-                if difficulty >= hard_logic and "Hard Logic" in TRANSFORMATION_RULES[level]["All Glitches"]:
-                    for category, item in TRANSFORMATION_RULES[level]["All Glitches"]["Hard Logic"]:
-                        if (level, category, item) in already_changed:
-                            continue
-                        rule = TRANSFORMATION_RULES[level]["All Glitches"]["Hard Logic"][category][item]
-                        if item in ITEM_LABELS:
-                            add_rule(full_logic[category][level], item, rule)
-                if difficulty >= knowledge_checks and "Other Knowledge Check Logic" in TRANSFORMATION_RULES[level]["All Glitches"]:
-                    for category, item in TRANSFORMATION_RULES[level]["All Glitches"]["Other Knowledge Check Logic"]:
-                        if (level, category, item) in already_changed:
-                            continue
-                        rule = TRANSFORMATION_RULES[level]["All Glitches"]["Other Knowledge Check Logic"][category][item]
-                        if item in ITEM_LABELS:
-                            add_rule(full_logic[category][level], item, rule)
-                if hidden_passages and "Hidden Passages" in TRANSFORMATION_RULES[level]["All Glitches"]:
-                    for category, item in TRANSFORMATION_RULES[level]["All Glitches"]["Hidden Passages"]:
-                        if (level, category, item) in already_changed:
-                            continue
-                        rule = TRANSFORMATION_RULES[level]["All Glitches"]["Hidden Passages"][category][item]
-                        if item in ITEM_LABELS:
-                            add_rule(full_logic[category][level], item, rule)
-                for category, item in TRANSFORMATION_RULES[level]["All Glitches"]:
-                    if (level, category, item) in already_changed:
-                        continue
-                    rule = TRANSFORMATION_RULES[level]["All Glitches"][category][item]
-                    if item in ITEM_LABELS:
-                        add_rule(full_logic[category][level], item, rule)
-            if glitches >= easy_glitches and "Easy Glitches" in TRANSFORMATION_RULES[level]:
-                if difficulty >= hard_logic and "Hard Logic" in TRANSFORMATION_RULES[level]["Easy Glitches"]:
-                    for category, item in TRANSFORMATION_RULES[level]["Easy Glitches"]["Hard Logic"]:
-                        if (level, category, item) in already_changed:
-                            continue
-                        rule = TRANSFORMATION_RULES[level]["Easy Glitches"]["Hard Logic"][category][item]
-                        if item in ITEM_LABELS:
-                            add_rule(full_logic[category][level], item, rule)
-                if difficulty >= knowledge_checks and "Other Knowledge Check Logic" in TRANSFORMATION_RULES[level]["Easy Glitches"]:
-                    for category, item in TRANSFORMATION_RULES[level]["Easy Glitches"]["Other Knowledge Check Logic"]:
-                        if (level, category, item) in already_changed:
-                            continue
-                        rule = TRANSFORMATION_RULES[level]["Easy Glitches"]["Other Knowledge Check Logic"][category][item]
-                        if item in ITEM_LABELS:
-                            add_rule(full_logic[category][level], item, rule)
-                if hidden_passages and "Hidden Passages" in TRANSFORMATION_RULES[level]["Easy Glitches"]:
-                    for category, item in TRANSFORMATION_RULES[level]["Easy Glitches"]["Hidden Passages"]:
-                        if (level, category, item) in already_changed:
-                            continue
-                        rule = TRANSFORMATION_RULES[level]["Easy Glitches"]["Hidden Passages"][category][item]
-                        if item in ITEM_LABELS:
-                            add_rule(full_logic[category][level], item, rule)
-                for category, item in TRANSFORMATION_RULES[level]["Easy Glitches"]:
-                    if (level, category, item) in already_changed:
-                        continue
-                    rule = TRANSFORMATION_RULES[level]["Easy Glitches"][category][item]
-                    if item in ITEM_LABELS:
-                        add_rule(full_logic[category][level], item, rule)
-            for category, item in TRANSFORMATION_RULES[level]:
-                if (level, category, item) in already_changed:
-                    continue
-                rule = TRANSFORMATION_RULES[level][category][item]
-                if item in ITEM_LABELS:
-                    add_rule(full_logic[category][level], item, rule)
+        apply_rule_table(TRANSFORMATION_RULES)
     if world.options.locked_doors:
-        already_changed = set()
-        for level in DOOR_RULES:
-            if difficulty >= hard_logic and "Hard Logic" in DOOR_RULES[level]:
-                if glitches >= all_glitches and "All Glitches" in DOOR_RULES[level]["Hard Logic"]:
-                    for category, item in DOOR_RULES[level]["Hard Logic"]["All Glitches"]:
-                        if (level, category, item) in already_changed:
-                            continue
-                        rule = DOOR_RULES[level]["Hard Logic"]["All Glitches"][category][item]
-                        if item in ITEM_LABELS:
-                            add_rule(full_logic[category][level], item, rule)
-                if glitches >= easy_glitches and "Easy Glitches" in DOOR_RULES[level]["Hard Logic"]:
-                    for category, item in DOOR_RULES[level]["Hard Logic"]["Easy Glitches"]:
-                        if (level, category, item) in already_changed:
-                            continue
-                        rule = DOOR_RULES[level]["Hard Logic"]["Easy Glitches"][category][item]
-                        if item in ITEM_LABELS:
-                            add_rule(full_logic[category][level], item, rule)
-            if difficulty >= knowledge_checks and "Other Knowledge Check Logic" in DOOR_RULES[level]:
-                if glitches >= all_glitches and "All Glitches" in DOOR_RULES[level]["Other Knowledge Check Logic"]:
-                    for category, item in DOOR_RULES[level]["Other Knowledge Check Logic"]["All Glitches"]:
-                        if (level, category, item) in already_changed:
-                            continue
-                        rule = DOOR_RULES[level]["Other Knowledge Check Logic"]["All Glitches"][category][item]
-                        if item in ITEM_LABELS:
-                            add_rule(full_logic[category][level], item, rule)
-                if glitches >= easy_glitches and "Easy Glitches" in DOOR_RULES[level]["Other Knowledge Check Logic"]:
-                    for category, item in DOOR_RULES[level]["Other Knowledge Check Logic"]["Easy Glitches"]:
-                        if (level, category, item) in already_changed:
-                            continue
-                        rule = DOOR_RULES[level]["Other Knowledge Check Logic"]["Easy Glitches"][category][item]
-                        if item in ITEM_LABELS:
-                            add_rule(full_logic[category][level], item, rule)
-            if hidden_passages and "Hidden Passages" in DOOR_RULES[level]:
-                if glitches >= all_glitches and "All Glitches" in DOOR_RULES[level]["Hidden Passages"]:
-                    for category, item in DOOR_RULES[level]["Hidden Passages"]["All Glitches"]:
-                        if (level, category, item) in already_changed:
-                            continue
-                        rule = DOOR_RULES[level]["Hidden Passages"]["All Glitches"][category][item]
-                        if item in ITEM_LABELS:
-                            add_rule(full_logic[category][level], item, rule)
-                if glitches >= easy_glitches and "Easy Glitches" in DOOR_RULES[level]["Hidden Passages"]:
-                    for category, item in DOOR_RULES[level]["Hidden Passages"]["Easy Glitches"]:
-                        if (level, category, item) in already_changed:
-                            continue
-                        rule = DOOR_RULES[level]["Hidden Passages"]["Easy Glitches"][category][item]
-                        if item in ITEM_LABELS:
-                            add_rule(full_logic[category][level], item, rule)
-            if glitches >= all_glitches and "All Glitches" in DOOR_RULES[level]:
-                if difficulty >= hard_logic and "Hard Logic" in DOOR_RULES[level]["All Glitches"]:
-                    for category, item in DOOR_RULES[level]["All Glitches"]["Hard Logic"]:
-                        if (level, category, item) in already_changed:
-                            continue
-                        rule = DOOR_RULES[level]["All Glitches"]["Hard Logic"][category][item]
-                        if item in ITEM_LABELS:
-                            add_rule(full_logic[category][level], item, rule)
-                if difficulty >= knowledge_checks and "Other Knowledge Check Logic" in DOOR_RULES[level]["All Glitches"]:
-                    for category, item in DOOR_RULES[level]["All Glitches"]["Other Knowledge Check Logic"]:
-                        if (level, category, item) in already_changed:
-                            continue
-                        rule = DOOR_RULES[level]["All Glitches"]["Other Knowledge Check Logic"][category][item]
-                        if item in ITEM_LABELS:
-                            add_rule(full_logic[category][level], item, rule)
-                if hidden_passages and "Hidden Passages" in DOOR_RULES[level]["All Glitches"]:
-                    for category, item in DOOR_RULES[level]["All Glitches"]["Hidden Passages"]:
-                        if (level, category, item) in already_changed:
-                            continue
-                        rule = DOOR_RULES[level]["All Glitches"]["Hidden Passages"][category][item]
-                        if item in ITEM_LABELS:
-                            add_rule(full_logic[category][level], item, rule)
-                for category, item in DOOR_RULES[level]["All Glitches"]:
-                    if (level, category, item) in already_changed:
-                        continue
-                    rule = DOOR_RULES[level]["All Glitches"][category][item]
-                    if item in ITEM_LABELS:
-                        add_rule(full_logic[category][level], item, rule)
-            if glitches >= easy_glitches and "Easy Glitches" in DOOR_RULES[level]:
-                if difficulty >= hard_logic and "Hard Logic" in DOOR_RULES[level]["Easy Glitches"]:
-                    for category, item in DOOR_RULES[level]["Easy Glitches"]["Hard Logic"]:
-                        if (level, category, item) in already_changed:
-                            continue
-                        rule = DOOR_RULES[level]["Easy Glitches"]["Hard Logic"][category][item]
-                        if item in ITEM_LABELS:
-                            add_rule(full_logic[category][level], item, rule)
-                if difficulty >= knowledge_checks and "Other Knowledge Check Logic" in DOOR_RULES[level]["Easy Glitches"]:
-                    for category, item in DOOR_RULES[level]["Easy Glitches"]["Other Knowledge Check Logic"]:
-                        if (level, category, item) in already_changed:
-                            continue
-                        rule = DOOR_RULES[level]["Easy Glitches"]["Other Knowledge Check Logic"][category][item]
-                        if item in ITEM_LABELS:
-                            add_rule(full_logic[category][level], item, rule)
-                if hidden_passages and "Hidden Passages" in DOOR_RULES[level]["Easy Glitches"]:
-                    for category, item in DOOR_RULES[level]["Easy Glitches"]["Hidden Passages"]:
-                        if (level, category, item) in already_changed:
-                            continue
-                        rule = DOOR_RULES[level]["Easy Glitches"]["Hidden Passages"][category][item]
-                        if item in ITEM_LABELS:
-                            add_rule(full_logic[category][level], item, rule)
-                for category, item in DOOR_RULES[level]["Easy Glitches"]:
-                    if (level, category, item) in already_changed:
-                        continue
-                    rule = DOOR_RULES[level]["Easy Glitches"][category][item]
-                    if item in ITEM_LABELS:
-                        add_rule(full_logic[category][level], item, rule)
-            for category, item in DOOR_RULES[level]:
-                if (level, category, item) in already_changed:
-                    continue
-                rule = DOOR_RULES[level][category][item]
-                if item in ITEM_LABELS:
-                    add_rule(full_logic[category][level], item, rule)
+        apply_rule_table(DOOR_RULES)
 
     # Builds position-indexed predicate list, then route each level's rule
     # through the entrance-shuffle map. LEVEL_RULES is already ordered by
