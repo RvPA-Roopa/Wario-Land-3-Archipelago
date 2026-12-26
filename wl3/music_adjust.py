@@ -291,6 +291,18 @@ def write_plan(plan: dict, files: dict) -> dict:
 
 
 MANIFEST = "archipelago.json"
+NEEDS = "v0.8.0"            # the first release whose patches the Adjuster can change
+
+
+def too_old(files: dict) -> bool:
+    """Was the patch made by a release before NEEDS? Those carry an older
+    build of the game, with no room for other songs and no steps that place
+    them (rom.py: every patch since has the apply_..._music steps)."""
+    try:
+        steps = [step[0] for step in json.loads(files[MANIFEST])["procedure"]]
+    except (KeyError, ValueError, TypeError, IndexError):
+        return True
+    return "apply_wl1_music" not in steps
 
 
 def _with_wl3_step(raw):

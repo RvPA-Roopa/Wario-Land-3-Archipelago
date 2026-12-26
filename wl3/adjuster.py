@@ -335,7 +335,7 @@ class Adjuster:
         top = ttk.Frame(self.root, padding=(8, 8, 8, 4))
         top.pack(fill="x")
         ttk.Button(top, text="Open patch...", command=self.ask_open).pack(side="left")
-        self.path_text = tk.StringVar(value="No patch open. Open the .apwl3 file of your seed.")
+        self.path_text = tk.StringVar(value="No patch open. Open the .apwl3 file of your seed (made with %s or newer)." % ma.NEEDS)
         ttk.Label(top, textvariable=self.path_text).pack(side="left", padx=8)
 
         book = ttk.Notebook(self.root)
@@ -1137,6 +1137,12 @@ class Adjuster:
             colours = wa.read_colours(files)
         except Exception as e:                      # not a patch, or one this cannot read
             messagebox.showerror(TITLE, "This file could not be read as a patch:\n%s" % e)
+            return
+        if ma.too_old(files):
+            messagebox.showerror(TITLE, "This patch was made with an older version of the Wario Land 3 "
+                                        "apworld.\n\nThe Adjuster only works with patches generated with "
+                                        "%s or newer. Generate the seed again with the current apworld "
+                                        "to use it." % ma.NEEDS)
             return
         self.stop_preview()
         if files.get("base_patch.bsdiff4") != self.files.get("base_patch.bsdiff4"):
